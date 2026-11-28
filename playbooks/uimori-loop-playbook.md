@@ -101,7 +101,8 @@ Run this from the Uimori repo. Keep the review prompt short and open, in 재연�
 - **No parallel lanes on shared files.** Four PRs that shared `server/mcp-tools.ts` and one test file landed in series with a rebase and a full CI run each.
 - **Keep `uimori-STATE.md` short** (state, roadmap table, standing decisions, next units; about seventy lines). Running notes go to `uimori-loop-journal.md` at each handoff.
 - **Model placement:** a very hard unit may go to `gemini-4-carbon` instead of Fable (재연님, 2026-11-28; memory `gemini-carbon-for-hard-tasks`). This relaxes "keystones are built by the coordinator" above; judge by the first review.
-- **Reviews:** one full review, then a narrow confirmation of the listed fixes, no third round; 시아's findings are filtered by "is the owner worse off than on `main`?" (memory `codex-sia-reviewer`).
+- **Reviews:** one full review, then a narrow confirmation of the listed fixes, no third round; findings are filtered by "is the owner worse off than on `main`?" (memory `codex-sia-reviewer`).
+- **Trial from 2026-11-29 (재연님):** the next coordinator session runs on 니아 (`gemini-4-neon` high) instead of Fable, 시아 rests, and builders are tiered — Fable or `gemini-4-carbon` for very hard units, Opus for ordinary ones, Sonnet for easy ones. The reviewer comes from the other family than the developer. Details, first checks and stop conditions: `uimori-STATE.md` "Orchestrator trial". The Roles section above describes the arrangement before the trial.
 
 ## Quota and sessions
 

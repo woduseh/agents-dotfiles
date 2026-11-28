@@ -36,14 +36,15 @@ Overall, by their estimate: structure work ~25–30% of the original plan, ~40�
 
 - **MCP is on hold (11-29).** The tenth coordinator reads this as all MCP work, the paid-confirmation keystone included; 재연님 was told this reading and can narrow it. Kept for when it resumes: `mcpConfirmPaidGeneration` as its own switch, on by default; approve-executes (the MCP call returns "pending", the app's approve click runs the work in one transaction); 니아's trap memo in the T3 thread "니아 메모: MCP 1b 함정과 단위 나누기"; never list `chat.create`, `vertex.location.compare` or `font.register` as free writes; with a third switch, split the 도우미와 MCP group into "도우미" and "MCP".
 - This is a self-hosted personal creative-writing app: no excessive verification or constraints. A narrow race costing one cheap call may stay; exact call-count parity with `main` in contrived sequences is not a goal.
-- 시아 over-tests and over-verifies: filter her findings. One full review, then a narrow confirmation, no third round (memory `codex-sia-reviewer`).
-- For a very hard task try `gemini-4-carbon` (Antigravity, `thought_level` high) instead of Fable (memory `gemini-carbon-for-hard-tasks`); no trial yet. Otherwise work mainly with 리아 (Claude) while quota lasts; 재연님 spends the Claude reset ticket when Claude runs out, without being asked.
-- Coordinator sessions stay on Claude Fable 5.2 at `high`.
+- **The next coordinator session is a trial on `gemini-4-neon` at `high` (니아), opened by 재연님 (11-29).** It replaces "coordinators are always Fable high" for that session; see "Orchestrator trial" below.
+- **시아 rests (11-29):** Codex is out of the loop until 재연님 calls her back. When she returns: she catches problems well but over-tests and over-verifies, so filter her findings — one full review, then a narrow confirmation, no third round.
+- **Who builds (11-29):** a very hard unit → Claude Fable or `gemini-4-carbon` (`thought_level` high; no Carbon trial yet — record how its first review goes); ordinary units → Claude Opus; easy or mechanical units → Claude Sonnet. 재연님 spends the Claude reset ticket when Claude runs out, without being asked.
+- **Who reviews, with two families left:** the reviewer is from the other family than the developer. Claude-built → a fresh 니아 thread (`gemini-4-neon` xhigh). Gemini-built (Carbon or Neon) → Claude Opus, Fable for a keystone. One full review, then a narrow confirmation, no third round; the yardstick is "is the owner worse off than on `main`?".
 - Earlier decisions that still hold are in the journal (edits over MCP are plain edits; deletes behind `mcpAllowDelete`; `context.compact` out of MCP; hints under a switch one short line; agent-made leftovers cleaned up without asking; loop files may be public after a scan).
 
 ## Next (your call, main line first)
 
-1. **U7 `TaskRuntime`** — the first main-line keystone. (a) 니아 (`gemini-4-neon` xhigh) writes the design and trap memo first; her four counter-examples for the command core belong in it (a guard before `prepare`, an optional receipt key, `Prefer: return=minimal` in `registerCommand`, required ports composed at registration). (b) Build on **`gemini-4-carbon`** in a worktree: a `TaskQueuePort` over the existing tables, every paid admission a command (`receipt → guard → admit(tx) → afterCommit: wake`), the six runners in `app.ts`. Its oracle is a state-machine model (`fast-check`, not installed yet): paid calls ≤ 1 per request. (c) 시아 once, a narrow confirmation, and a Claude read. Record how Carbon's first review went.
+1. **U7 `TaskRuntime`** — the first main-line keystone. (a) 니아 (`gemini-4-neon` xhigh) writes the design and trap memo first; her four counter-examples for the command core belong in it (a guard before `prepare`, an optional receipt key, `Prefer: return=minimal` in `registerCommand`, required ports composed at registration). (b) Build on **`gemini-4-carbon`** in a worktree: a `TaskQueuePort` over the existing tables, every paid admission a command (`receipt → guard → admit(tx) → afterCommit: wake`), the six runners in `app.ts`. Its oracle is a state-machine model (`fast-check`, not installed yet): paid calls ≤ 1 per request. (c) Review by Claude (Fable, it is a keystone), then a narrow confirmation. Record how Carbon's first review went.
 2. **U6 command bundles**, in parallel only if they share no file with U7: Bundle 2 (chat destructive writes: `reader.deleteScenes`, `chat-settings.applyOrphanMemory`, `chat.updateAsset`, `chat.deleteAsset`), then Bundle 1 (transfer imports; touches backup restore, protected). 니아's memo is the last message of the thread "니아 메모: HTTP 전용 CRUD 커맨드 전환 묶음 나누기". No helper-coupled conversions before the helper A/B/C choice.
 3. **U9 reduced Phase 2, then U10 Phase 4.** Ask 니아 for the Phase 4 hub design memo early; it is the largest visible change and nothing of it exists yet.
 4. Whatever 재연님 reports from real use comes first. Open for them, not blocking: the helper A/B/C choice (U8), release timing.
@@ -54,13 +55,22 @@ Overall, by their estimate: structure work ~25–30% of the original plan, ~40�
 - **Hand off early (11-29).** One merged unit, or about ninety minutes, then a fresh coordinator. Running notes go to the journal.
 - **No parallel lanes on shared files (11-29).** Lanes that touch the same file run in series or land as one PR.
 - **A unit that adds a state to a paid or lifecycle state machine is a keystone**, however small it looks: design first, the thinnest shape, a model as its oracle. When two review rounds find the same class of defect, restate the yardstick instead of patching findings.
-- Review by risk: protected data (saved text, authoring drafts, paid generation, backup restore, auth) → 시아 + 니아 xhigh + a trap memo first; a new shared boundary → 니아 xhigh + a trap memo; mechanical or single-domain → one reviewer, no memo.
+- Review by risk: protected data (saved text, authoring drafts, paid generation, backup restore, auth) and new shared boundaries → a trap memo first and a reviewer of the other family at its strongest setting; mechanical or single-domain → one reviewer, no memo. With one cross-family reviewer instead of two, lean on a mechanical oracle for protected units (replay, derived probes, a state model).
 - Fail-first tests only under CHECKS' keep criteria; no wording, fallback-mapping, mocked-boundary or mutation-hardening tests. Watch the `tests/` line delta that CI prints.
 - Paid generation: admission, receipts and retry may be redesigned boldly; only "never runs or repeats without the user's request" is fixed.
 - Gate, CI-selection and new-check PRs auto-merge after lane review. Never weaken a check; never merge past a red required check.
 - Delete a lane's worktree and branch right after its PR merges.
 - Every brief: bold, out-of-scope and root-cause ideas welcome; relaxed tone; outcome and invariants with premises tagged, no internal mechanisms.
 - Before launching lanes check Claude usage (`claude -p "/usage"` prints no percentages lately: ask 재연님) and `agy -p "/usage" --output-format text`.
+
+## Orchestrator trial (니아, `gemini-4-neon` high)
+
+Why: coordination was the largest Claude spender, and 재연님 wants to see how 니아 runs the loop. Earlier 니아 declined the role for two reasons that still apply and are the things to watch: a stalled Antigravity turn stops the loop (nobody wakes the coordinator), and the coordinator cannot be the cross-family reviewer of Gemini-built work.
+
+- **First, check the tools.** Not verified by anyone yet: whether an Antigravity top-level thread can call T3's `delegate_task`, `t3_thread_read`, `t3_thread_send`, `watch_pull_request` and `pull_request_merge`. If it cannot start or read child threads, say so to 재연님 at once instead of working around it.
+- **What 니아 does not get automatically:** Claude's memory directory and global instructions. What matters from them is in this file and the playbook: report to 재연님 in Korean 해요체, outcome first; rerun a lane's checks instead of trusting its report; never merge past a red required check; releases, deployments and messages outside the repository are 재연님's; nothing under `.claude/` changes without them.
+- **Stop the trial and tell 재연님 if:** the thread stalls twice; a lane's result cannot be read back; a unit is merged whose checks the coordinator did not rerun; or the first two units both need a Claude session to rework them.
+- At the end, write down in the journal what worked and what did not, so the next choice of coordinator rests on something.
 
 ## Quota at handoff
 
