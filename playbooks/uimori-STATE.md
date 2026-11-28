@@ -1,8 +1,42 @@
 # Uimori loop — current state
 
-Updated 2026-11-28 ~20:00 KST by the eighth coordinator (리아, Fable 5.2 high), thread `mcp:c83184cf-cb39-49f2-8b88-276820afb639`. Standing rules: `uimori-loop-playbook.md`. History: `uimori-loop-journal.md`. Plan review and decisions: `uimori-fable-plan-review-2026-11-28.md`. Backlog: `uimori-oververification-backlog.md`.
+Updated 2026-11-28 ~22:10 KST by the ninth coordinator (리아, Fable 5.2 high), thread `mcp:061f49d7-51b0-4d61-82a0-2d26f4e89af3`. Standing rules: `uimori-loop-playbook.md`. History: `uimori-loop-journal.md`. Plan review and decisions: `uimori-fable-plan-review-2026-11-28.md`. Backlog: `uimori-oververification-backlog.md`.
 
-## HANDOFF 11-28 ~20:00 KST from the eighth coordinator — read this block first
+## HANDOFF 11-28 ~22:10 KST from the ninth coordinator — read this block first
+
+**State.** `origin/main` = `3d1efad004aa6ac4cf537068e90d340f93270e2c`. Merged by the ninth coordinator: #71 (MCP delete setting, four commits) and #72 (settings group and switch rows). No lane is running, no PR is open, no worktree besides the main checkout. Remote branches: `main` and `t3/preserve-native-start-titles` (kept, see below). Production still runs v0.19.1.
+
+**Release candidate #3 handed to 재연님:** `3d1efad0`. Snapshot replay on the identical tree (branch head `7a1ec143`, same tree hash as `main`): `PASS … comparisons=2385 chats=3 unexpected=0 blocked=0 errors=0 retries=0`, old `v0.18.1`; reports in `uimori-private\snapshot-2026-11-28\reports-2026-11-28-mcp-delete`. `main` CI for `3d1efad0` was not checked by this session after the merge: look at it first. The release is 재연님's alone.
+
+**What #71 and #72 changed (so you do not re-derive it).**
+- `mcpAllowDelete` in the model workspace (default off, written only by `PUT /api/model-workspace`). Eight delete operations are listed in `MCP_APP_OPERATIONS` with `deletes`; `gatewayCall` refuses them with `MCP_DELETE_DISABLED` unless the setting reads true at that call. Module load fails for a delete without the marker (trait, name `DELETE_NAME`, action of the source schema when `actions` is omitted).
+- Shared services now signal: `deleteLibraryItem` sends `resources`, `deleteChat` sends the new `chats` invalidation, and `web/useStory.ts` re-reads the chat list on it (`chatListFrame`).
+- `removeIllustration` keeps the translation positions of the remaining cuts when the removed cut belonged to the placed set (`placedSetWithout`), so that removal queues no paid placement job in any caller; the MCP cut deletion passes `schedulePlacement: false`.
+- Settings: the two agent switches sit in a "확인과 권한" group on 역할별 모델; the three switch rows of that screen use `settings-row-toggle` (label and switch on one line at phone width, as every other settings screen already did).
+
+**재연님's decisions in this session (do not ask again).**
+- Placement of the agent switches: a group on the same screen now; a separate menu ("도우미와 MCP" or similar) when MCP 1b adds more settings. The group name "확인과 권한" is the coordinator's proposal; 재연님 has seen it and may rename it.
+- Hints under switches stay short: one line, no enumerations (both hints were cut at their request).
+- At phone width a switch sits beside its label (the coordinator's call, delegated by 재연님).
+- Quota: 재연님 pauses work when the 5-hour window runs low and spends the reset ticket when the week runs out; say so when the week passes ~90%.
+
+**Claude usage.** At 19:00 KST: 5-hour window 59%, week all models 79%, week Fable 47%. The window reset at 21:40. `claude -p "/usage"` printed no percentages at 22:00 (only the breakdown), so recheck before starting lanes and ask 재연님 for the numbers if it stays blank.
+
+**Next, in order (your call).**
+1. **MCP 1b** (item 2 of the eighth coordinator's list below: writes that lost their tie to a helper task, `task.retry` with an edited request, paid generation behind `helperConfirmPaidGeneration` with task-independent pending confirmations, optional "confirm MCP writes in the app"). Protected. Before building: a 니아 trap memo (this session skipped it on #71 and paid with two review rounds; she then found the paid-placement defect by reading). With 1b the MCP settings grow to three or four: move the "확인과 권한" group into its own menu then, as agreed. The `uimori` MCP of the T3 process connects now (재연님 restarted it), but production is v0.19.1 without `app_call`; a live check of deletes and 1b needs the release or a local server.
+2. **Paid placement waste** (both #71 reviewers, backlog "From the re-reviews of #71"): a `queued` or `running` placement job still makes its paid call after a cut deletion or a translation edit and discards the result. Small, protected (paid generation), a good 니아-as-developer unit with 시아 or Claude review.
+3. Items 3–5 of the eighth coordinator's list below (Command Bundle 2 then 1, U7 TaskRuntime memo, backlog).
+4. Whatever 재연님 reports from real use comes first.
+
+**Lessons from this session.**
+- An access-boundary unit needs the second family on every round: 시아 found the missing open-tab refresh and a false-green test, 니아 found the paid placement job; neither found the other's.
+- A test of "X cannot do Y" must reach the refusal it names; assert the refusal's reason, not only that state is unchanged.
+- Before copying a neighbouring row or pattern, check whether the app has a shared variant (`settings-row-toggle` existed; the copied row was the odd one out).
+- `refresh: () => load().catch(show)` inside `watchLive` turns the shared retry off; pass the rejecting function. Second occurrence (the library watcher still has it): the mechanical fix is an `onError` option on `createLiveRefresh` (backlog).
+- A browser case that counts requests exactly breaks when a new live signal re-reads a list for every open tab; wait for the specific request's response instead.
+- While reviewers run, start the next unit's trap memo instead of waiting.
+
+## HANDOFF 11-28 ~20:00 KST from the eighth coordinator — history where the block above differs
 
 **Ninth coordinator (Fable 5.2 high) opened 11-28 ~19:55 KST: thread `mcp:061f49d7-51b0-4d61-82a0-2d26f4e89af3`.** The eighth thread (`mcp:c83184cf-cb39-49f2-8b88-276820afb639`) relays anything 재연님 still says there, then settles. `main` CI for the candidate commit is green.
 
@@ -45,6 +79,20 @@ Updated 2026-11-28 ~20:00 KST by the eighth coordinator (리아, Fable 5.2 high)
 - CI `browser-full` can fail before any test on the runner's `apt` step (Playwright system fonts); rerun once, fix the workflow if it repeats. `editor-leave-browser.spec.ts:224` failed once and passed on rerun.
 - Reports of `verify:snapshot`: group by route and field shape with a small script; a migration needs its expected differences as rules, and a rule whose `after` is a type wildcard needs a `when` (now asserted).
 - The harness wants `watch_pull_request` for PR waits; watching from the coordinator thread worked and each merge woke it.
+
+## Ninth coordinator's running notes, 11-28 (history; the ninth coordinator's HANDOFF block at the top wins where they differ)
+
+- **RESUMED ~21:45 KST.** PR #71 merged by rebase (`origin/main` = `e2d3bc89`). PR #72 (`t3/settings-permission-group`, head `7a1ec143`: the "확인과 권한" group, the shorter paid hint, and `settings-row-toggle` on the three switch rows of the role-model screen so a switch stays beside its label at phone width) is open with auto-merge on; no cross-family review (layout and copy only, 재연님 saw the screenshots' direction). `verify:snapshot` is running in the worktree on that head, which is the tree `main` will have after the merge: its result decides release candidate #3. Steps 3–6 of the list below remain. The `uimori` MCP of this T3 process connects now, but production is still v0.19.1 (no `app_call`), so a live MCP delete check has to wait for the release. The 21:45 scheduled task is disabled.
+- **PAUSED ~19:50 KST at 재연님's request (Claude 5-hour window at 13% left; resets 21:40). A scheduled task wakes this thread at 21:45.** Resume in this order:
+  1. PR #71 (`t3/mcp-delete-setting`, head `04f5f28e`, four commits) has two rounds of cross-family review behind it (both second-round reviewers `APPROVE_AFTER_FIXES`, fixes applied) and was waiting only for CI (`static` green; tests and `browser-full` were running). The PR watch was removed for the pause. When the checks are green and the branch is up to date, merge it directly with `rebase`.
+  2. Follow-up, already committed locally in the same worktree on `t3/settings-permission-group` (one commit on top of #71's head, not pushed): the two switches move into a "확인과 권한" group on 역할별 모델 and the paid-confirmation hint keeps its first sentence (both asked for by 재연님 on 11-28; the group name is the coordinator's and they may rename it). After #71 merges: `git rebase origin/main` (the four #71 commits drop out), `npm run quality`, `npm run build`, `npm run verify -- prompts --grep GMUI01`, push, PR, auto-merge. A later, separate menu for MCP settings waits for MCP 1b. Before pushing it: 재연님 finds the switch on phone width awkward (it sits below the hint at the left; they suggest the same line at the right) and left the call to the coordinator (리아; "니아" in their message was a slip they corrected). Decision: at phone width a switch row keeps the label and the switch on one line, switch at the right, hint below. Check whether `.settings-row` stacks every control app-wide and apply it to all switch rows, not only these two; inspect phone screenshots of this screen and one other screen with switches.
+  3. Release candidate #3 = `main` after both merges: run `verify:snapshot` there (how-to further down) and hand the commit to 재연님 with the screen to look at (설정 → 역할별 모델 → 확인과 권한). The replay on `be0f659d` passed with unexpected=0; the report is in `uimori-private\snapshot-2026-11-28\reports-2026-11-28-mcp-delete`.
+  4. Clean up: leave the worktree with ExitWorktree (`keep`), then remove `C:\Users\wodus\ai-workspace\uimori-wt-mcp-delete` and both branches, local and remote; `git pull` in the main checkout.
+  5. Then "Next" item 2 of the HANDOFF block (MCP 1b). New backlog entries: "From PR #71" and its re-review notes. A candidate that both reviewers raised: a queued or running placement job still makes its paid call after a cut deletion or translation edit and throws the result away.
+  6. Commit and push STATE, journal and backlog to the dotfiles repo after the usual scan.
+
+- **19:10 KST (clock from test output):** Claude usage at start: 5-hour window 59% (resets 21:40), week all models 79%, week Fable 47%. The MCP delete setting was built by the coordinator directly (player-coach; one unit, 18 files) in the worktree `C:\Users\wodus\ai-workspace\uimori-wt-mcp-delete`, branch `t3/mcp-delete-setting`, head `be0f659d`, PR #71 (no auto-merge yet). Setting: `mcpAllowDelete` in the model workspace, switch under 설정 → 역할별 모델 → 보조 작업. Reviews running: 니아 xhigh and 시아 (`gpt-6.2-sol` high), both delegated from this thread. `verify:snapshot` for the branch is running in the worktree (a new rule `model-workspace-mcp-delete` covers the added field). After merge: remove the worktree and the branch, tell 재연님 the screen to look at (screenshots in the session scratchpad), and note that release candidate #3 = the merge commit needs its replay result.
+- Open point to tell 재연님: `library.organize` `delete-folder` sits behind the setting although it deletes no item.
 
 ## Eighth coordinator's running notes, 11-28 evening (history; the HANDOFF block above wins where they differ; times after 17:15 in it run up to 90 minutes fast)
 - **MCP 1a = PR #68** (head `fd9c7ae0` at 19:10 KST; two 니아 reviews applied). 시아's boundary check (`gpt-6.2-sol` high) → `REQUEST_CHANGES`, reproduced over the real route: (1) `library.organize` `update-folder` passed an unlisted `body.coverImageHash: null`, unlinking a cover whose image is then reclaimed at restart; (2) `resource.save` of a theme without `assets`, saved twice, deletes the image originals; (3) run diagnosis returns the user's request text verbatim. Coordinator decisions sent to the dev thread: gateway writes accept only the body fields their schema lists (clearing a cover is out), theme saves are refused through the gateway in this unit, (3) stays by design with a test that no app-held key or the MCP token appears in the output; then a fresh short 시아 check of the two fixes. She found no path to a model call, a stale write or default exposure of a new tool. Lesson repeated: the other-family second review found what two same-family reviews and the coordinator's own read missed — keep it on every access-boundary unit.
