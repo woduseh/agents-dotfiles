@@ -4,6 +4,8 @@ Updated 2026-11-28 ~22:10 KST by the ninth coordinator (리아, Fable 5.2 high),
 
 ## HANDOFF 11-28 ~22:10 KST from the ninth coordinator — read this block first
 
+**Tenth coordinator (Fable 5.2 high) opened 11-28 ~22:15 KST: thread `mcp:f7524f51-4775-49d9-a7f7-764940997b81`.** The ninth thread relays anything 재연님 still says there, then settles.
+
 **State.** `origin/main` = `3d1efad004aa6ac4cf537068e90d340f93270e2c`. Merged by the ninth coordinator: #71 (MCP delete setting, four commits) and #72 (settings group and switch rows). No lane is running, no PR is open, no worktree besides the main checkout. Remote branches: `main` and `t3/preserve-native-start-titles` (kept, see below). Production still runs v0.19.1.
 
 **Release candidate #3 handed to 재연님:** `3d1efad0`. Snapshot replay on the identical tree (branch head `7a1ec143`, same tree hash as `main`): `PASS … comparisons=2385 chats=3 unexpected=0 blocked=0 errors=0 retries=0`, old `v0.18.1`; reports in `uimori-private\snapshot-2026-11-28\reports-2026-11-28-mcp-delete`. `main` CI for `3d1efad0` was not checked by this session after the merge: look at it first. The release is 재연님's alone.
