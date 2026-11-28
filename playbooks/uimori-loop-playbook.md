@@ -91,6 +91,18 @@ Run this from the Uimori repo. Keep the review prompt short and open, in 재연�
 - **Clean-up (재연님, 2026-11-28):** whatever 리아, 니아 or 시아 made while working (merged or superseded branches, local and remote; finished worktrees; scratch logs, `.bak` copies, one-off scripts) is removed on the coordinator's own judgment once the work is on `main` or finished. Look first: is the content on `main`, is a running lane using it, is it the only copy of private data (move snapshot reports to `uimori-private`). Keep the branch of a closed-unmerged PR while a backlog item points at it. Say what was removed in one line.
 - Edits under `.claude/` config need 재연님. Never read SSH keys, credentials, or `.claude/settings.local.json`.
 
+## Choosing units (2026-11-29, after 니아's two pace reviews)
+
+재연님 asked the two original plan sessions (memory `nia-original-plans`) how far the loop is and why it felt slow. Their answer, accepted: throughput was high, but half a day went to MCP breadth and review rounds while the main line (`TaskRuntime`, schema v16 and the `Store` split, the frontend) had not started. The rules that follow are also listed in `uimori-STATE.md` "Loop rules"; that list is the current one.
+
+- **Main line first.** `uimori-STATE.md` carries a roadmap table against the two original plans. Each coordinator session takes at least one unit from its unfinished main-line rows before any side unit.
+- **What `main` already has goes to the backlog.** Waste, an edge or a display quirk that a review turns up and that predates the change is not a unit, also in protected areas. The loop fixes regressions and paid generation that runs or repeats without a request; 재연님's reports from real use override this.
+- **Hand off early.** One merged unit, or about ninety minutes, then a fresh coordinator thread. The cost of a long session is its own transcript (review results, dev reports, diffs), not the state file.
+- **No parallel lanes on shared files.** Four PRs that shared `server/mcp-tools.ts` and one test file landed in series with a rebase and a full CI run each.
+- **Keep `uimori-STATE.md` short** (state, roadmap table, standing decisions, next units; about seventy lines). Running notes go to `uimori-loop-journal.md` at each handoff.
+- **Model placement:** a very hard unit may go to `gemini-4-carbon` instead of Fable (재연님, 2026-11-28; memory `gemini-carbon-for-hard-tasks`). This relaxes "keystones are built by the coordinator" above; judge by the first review.
+- **Reviews:** one full review, then a narrow confirmation of the listed fixes, no third round; 시아's findings are filtered by "is the owner worse off than on `main`?" (memory `codex-sia-reviewer`).
+
 ## Quota and sessions
 
 Check 리아's and 니아's 5-hour quota with `/usage` before and after each unit. From a shell, run `claude -p "/usage"` and `agy -p "/usage" --output-format text` in PowerShell; Git Bash rewrites `/usage` into a path and sends it as an ordinary prompt. **Pause if less than about 20% of the 5-hour window remains.** Report quota percentages, never API-equivalent dollar amounts. Start a fresh coordinator session per wave: update this file at each wave's end, open the next coordinator thread yourself with T3 `t3_thread_launch` (the handoff note as its prompt), and settle your own thread. Keep working through 니아's original plans without asking; stop for 재연님 only when a decision truly needs them. Development sessions are one per unit.
