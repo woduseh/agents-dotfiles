@@ -31,7 +31,7 @@
         '.gemini/config/skills'
     )
 
-    Skills = @('pre-compact', 'writing-for-readers')
+    Skills = @('pre-compact', 'writing-for-readers', 'release-suite')
 
     # Keep removal entries so machines that missed earlier syncs also uninstall them.
     RemovedSkills = @(

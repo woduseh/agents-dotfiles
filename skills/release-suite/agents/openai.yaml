@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release Suite"
+  short_description: "Commit, release, deploy, and refresh MCP across Uifumi, Uibeni, and Uimori"
+  default_prompt: "Use $release-suite to run the release or local MCP refresh workflow for uifumi, uibeni, and/or uimori."
