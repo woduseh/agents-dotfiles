@@ -53,3 +53,9 @@ These are strong defaults, not hard boundaries. If following one would clearly w
 
 - 재연님 keeps working on this computer while you run, and other agents may run alongside you. Use a connector, CLI, or API instead of driving a foreground app so the active window keeps focus.
 - Pace concurrent builds and tests to leave CPU and memory for other work, using full capacity only when a demanding job needs it. When wrapping up, stop background jobs you started and remove temporary files you created.
+
+## Windows runtime
+
+- **Fast CLI & search**: Prefer `rg`, `fd`, `fast-search`, `fast-find`, `repo-map`, `sqlite3`, and `ps-run` in `~/bin/` over `Get-ChildItem -Recurse`, `Select-String`, or `es.exe` (IPC Error 8; `fast-find` falls back to `fd` in `<1ms`).
+- **PowerShell & Python**: Windows PowerShell defaults to PS 5.1—avoid bash `&&`/`||` and `<<EOF` heredocs there; use `;`/`$LASTEXITCODE`, `ps-run` / `pwsh -NoProfile -Command`, and `npm.cmd`/`npx.cmd` (`agents-dotfiles/scripts/*.ps1` require `pwsh -NoProfile -File`). Avoid .NET relative paths (`[IO.File]::*` resolves against process cwd, not `Set-Location`). Both `python` and `python3` resolve to Windows Python 3.15 (`~/bin/python3.exe`), whose text-mode writes produce CRLF on LF repositories; pass `newline=''` on read and write.
+- **Worktrees**: Never junction `node_modules` into a worktree (`git worktree remove --force` deletes the main checkout's copy); run `npm ci --no-audit --no-fund --prefer-offline` inside the worktree instead.
