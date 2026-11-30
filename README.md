@@ -4,14 +4,15 @@
 
 ## 저장 범위
 
+- `AGENTS.md`, `CLAUDE.md`, `.github/workflows/quality.yml`: 이 저장소 자체의 검증·자율 병합 게이트 지침과 필수 CI 워크플로
 - `config/claude/CLAUDE.md`: Claude Code 전역 지침 (말투, 글쓰기, 승인 경계, 코딩 기본 규칙)
 - `config/claude/agents/advisor.md`: Claude Code 서브에이전트. Fable이 아닌 메인 모델 세션에서 사용자가 요청할 때와 정해진 세 시점(되돌리기 비싼 결정 전, 진단 두 번 실패 후, 지침·Skill 변경 마무리 전)에 쓰며, Fable·effort high로 고정하고 파일을 수정하지 못합니다
 - `config/codex/AGENTS.md`: Codex 전역 지침 (작업 완수·권한·검증에 관한 짧은 기본 계약)
-- `config/antigravity/GEMINI.md`: Antigravity(Gemini 4 Neon) 전역 지침 (상시 안전·호칭·판단 큐 위주로 경량화하고 작업별 규칙은 Skill로 위임)
+- `config/antigravity/GEMINI.md`: Antigravity(Gemini 4 Neon/Carbon) 전역 지침 (상시 안전·호칭·판단 큐 위주로 경량화하고 작업별 규칙은 Skill로 위임)
 - `skills/`: 설치 대상 Skill 원본
-- `manifest.psd1`: 동기화할 파일, 설치할 Skill(`Skills`), 제거할 Skill(`RemovedSkills`), 제거할 홈 경로(`RemovedPaths`), PC마다 있어야 하는 Claude 권한 규칙(`ClaudePermissionRules`)
+- `manifest.psd1`: 동기화할 파일(전역 지침 및 `~/bin` 도구 3종), 설치할 Skill(`Skills`), 제거할 Skill(`RemovedSkills`), 제거할 홈 경로(`RemovedPaths`), PC마다 있어야 하는 Claude 권한 규칙(`ClaudePermissionRules`)
 - `scripts/sync.ps1`: 현재 PC 내보내기, 새 PC 설치, 드리프트 확인. 확인에는 권한 규칙과 Git 훅 연결 여부도 포함됩니다
-- `scripts/lint-skills.ps1`: Skill frontmatter, 크기, 참조 링크, `manifest.psd1` 일치 여부, 라우팅 시드가 가리키는 Skill 이름 정적 검사
+- `scripts/lint-skills.ps1`: Skill frontmatter, 크기, 참조 링크, `manifest.psd1` 일치 여부, 라우팅 시드 커버리지 및 퇴역 Skill 잔존 참조 정적 검사
 - `scripts/lint-skills.sh`: 같은 정적 검사의 macOS·Linux용(bash)
 - `scripts/test-lint-skills.ps1`: 일부러 망가뜨린 Skill 묶음에 두 린트가 같은 결과를 내는지 검증
 - `hooks/pre-commit`: 커밋할 내용으로 정적 검사를 돌리고 실패하면 커밋을 막는 Git 훅
@@ -31,8 +32,9 @@ Skill은 저장소에서 한 번만 관리하고 `Install`이 `.agents/skills`, 
 | --- | --- |
 | `pre-compact` | 세션을 압축하거나 끝내기 전에 남은 일 점검, 압축 초점 문장 또는 단계 핸드오프 정리 |
 | `writing-for-readers` | 릴리스 노트·PR·이슈 본문·제안서를 보이는 결정 층과 접는 근거 층의 2계층으로 작성 |
+| `release-suite` | `uifumi`·`uibeni`·`uimori` 버전 릴리스, Oracle 배포, 로컬 MCP 바이너리 일괄 갱신 |
 
-Skill에는 모델이 스스로 알 수 없는 판단 기준과 개인 선호만 둡니다. 일반적인 절차, 승인 규칙, 교과서적 지식은 넣지 않습니다. 승인과 범위는 전역 지침이 담당하므로 Skill마다 반복하지 않습니다. 공용 Skill에는 특정 프로젝트의 전제나 문서 경로를 넣지 않습니다.
+Skill에는 모델이 스스로 알 수 없는 판단 기준과 개인 선호만 둡니다. 일반적인 절차, 승인 규칙, 교과서적 지식은 넣지 않습니다. 승인과 범위는 전역 지침이 담당하므로 Skill마다 반복하지 않습니다. 공용 Skill에는 특정 프로젝트의 전제나 문서 경로를 넣지 않으며, 개인 멀티레포 운영 절차인 `release-suite`만 예외로 두되 경로는 `$HOME` 기준으로 적습니다.
 
 ### 제거한 Skill
 
@@ -165,6 +167,14 @@ Philipp Schmid의 「5 Habits I changed when working with Gemini 4 Neon」을 �
 - **보스 검증 비용을 낮추는 장치 추가:** 비사소한 추천·설계 시 포기하는 것(핵심 약점)과 판단을 뒤집을 반증 증거를 함께 쓰게 하고, 자동 검사가 덮지 못하는 판단·UI·경계 지점이 있을 때 재연님이 직접 확인할 1~3곳을 지목하도록 했습니다. 사용자 노출 정책·UX 트레이드오프도 조용히 가정하지 않고 1안과 포기하는 가치로 거부권을 올리게 했습니다.
 - **삭제 Skill의 핵심 상시화 및 How 축소:** 교과서적 코딩·네이밍 지시(`Read before changing`, `Edit files surgically`, `KISS > YAGNI > DRY`, `serNm`/`Info`/`Data` 예시 등)를 덜어내는 대신, 테스트 oracle 독립성과 삭제·완화 시 대체 보호 경로 명시, 검사 실패 메시지의 대안 제시, 문서 의도 미달 결함 보고, 리뷰 점수표·억지 채우기 금지와 결함·리스크·가설 구분을 세 전역 지침에 상시 규칙으로 흡수했습니다. `advisor.md`에는 가장 그럴싸한 실패 시나리오(pre-mortem) 항목을 더했습니다.
 - **`evals/`:** 삭제된 Skill을 참조하던 `evals/routing-cases.json`은 린트에 맞게 정리했고, `evals/instruction-cases.json`은 이번 개편에서 건드리지 않았습니다.
+
+### 2026-11-30 점검 (`pstack` 실전 원칙 대조 및 드리프트·기계적 가드 보강)
+
+Lauren Tan(`@poteto`)의 `pstack`·프롬프팅 원칙과 대조해 문서·시드·스크립트 드리프트를 바로잡고, 에이전트가 추상 공방이나 성급한 추측 대신 격리 실험과 짧은 정렬로 움직이도록 다듬었습니다.
+
+- **프로토타입 우선, 삭제 테스트 및 탐색적 요청 정렬:** 세 전역 지침(`GEMINI.md`, `CLAUDE.md`, `AGENTS.md`)에 ① 내부 설계·성능·UI 불확실성은 말로 다투는 대신 짧은 실행 프로토타입·벤치마크(Antigravity·Claude는 격리 워크트리 스파이크 최대 2개 포함)로 검증하고 사후 폐기 가능한 격리 워크트리 내 스파이크 커밋은 승인 없이 허용하는 규칙, ② 내 저장소에서 내부 구조를 바꿀 때 하위 호환 시멘틱(dead shim·dual-path)을 남기지 않고 호출처 일괄 이전 후 구 경로를 한 번에 지우는 삭제 테스트·완결 치환 규칙, ③ 목표·완료 기준이 열린 구상 요청에서는 코드를 짜기 전에 이해한 목표를 2~3문장으로 재진술하고 빈틈을 한 번에 질문 하나씩 물어 정렬하는 규칙, ④ 일상어 문제 설명에 대응하는 전문·인접 분야 용어를 매핑하고 범위를 넓히기보다 1차 자료·불변식·실행 증거로 깊이를 파는 큐를 더했습니다.
+- **텍스트 주의사항을 스크립트·린트·CI 가드로 승격 및 `~/bin` 연결:** `sync.ps1`, `lint-skills.ps1`, `test-sync.ps1` 상단에 `#requires -Version 7.0`을 넣어 전역 지침 세 곳의 `scripts/*.ps1` 수동 호출 경고를 없앴고, PS 5.1 다중 행·인용 전달은 `@' ... '@ | ps-run --stdin`으로 통일했습니다. 양쪽 린트(`ps1`·`sh`)와 `test-lint-skills.ps1`에는 활성 Skill의 양성 라우팅 시드 보유 여부와 `instruction-cases.json`의 퇴역 Skill 참조 금지 검사를 추가했고, `.github/workflows/quality.yml`·`AGENTS.md`·`CLAUDE.md`로 필수 CI 게이트를 구성했습니다. `manifest.psd1`은 `agent-doctor.ps1`·`repo-run.ps1`·`agent-tools-common.ps1`을 `~/bin/`과 직접 동기화하며, `agent-doctor.ps1`은 `rg`·`fd`·`ps-run`·`fast-*`·`repo-map` 브리지 준비 상태도 함께 보고합니다.
+- **`release-suite` 및 `evals/` 정합성 정리:** `release-suite`를 개인 멀티레포 운영 예외로 명시해 경로를 `$HOME` 기준으로 바꾸고 단순 커밋·푸시 요청과 겹치지 않도록 설명과 `routing-cases.json` 시드를 보강했습니다. `instruction-cases.json`에서 삭제된 `explain-with-artifacts` 전용 시드를 치우고 전역 지침으로 승격된 리뷰·테스트 정리 시드는 스킬 의존 문구를 떼어 유지했으며, 재진술 정렬·프로토타입 검증 시드 두 개를 더했습니다.
 
 ## 의도적으로 제외한 항목
 

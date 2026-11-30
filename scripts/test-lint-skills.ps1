@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 [CmdletBinding()]
 param()
 
@@ -62,6 +62,7 @@ Write-Fixture (Join-Path $clean 'manifest.psd1') "@{`n    Skills = @('good-skill
 Write-Skill $clean 'good-skill' -Frontmatter @('name: good-skill', "description: `"$('가' * 1024)`"") -Body "# Body`n`nSee [detail](references/detail.md).`n"
 Write-Fixture (Join-Path $clean 'skills/good-skill/references/detail.md') "# Detail`n"
 Write-Fixture (Join-Path $clean 'evals/routing-cases.json') "{`"cases`": [`n  {`"query`": `"q`", `"expect`": `"good-skill`", `"exclude`": []},`n  {`"query`": `"q`", `"expect`": null, `"exclude`": [`"good-skill`"]}`n]}`n"
+Write-Fixture (Join-Path $clean 'evals/instruction-cases.json') "{`"cases`": [{`"id`": `"clean-case`", `"setup`": `"Clean project fixture.`"}]}`n"
 Assert-BothLints $clean @('[OK] 1 skills passed')
 Write-Host '[OK] Clean fixture: both lints pass, including a 1024-character multibyte description'
 
@@ -70,7 +71,7 @@ $listed = @(
     'good-skill', 'no-skill-file', 'no-frontmatter', 'wrong-name', 'claude-helper', 'Upper_Case', 'no-name', 'no-description',
     'empty-description', 'tagged-description', 'long-description', 'long-file', 'broken-link', 'no-openai', 'ghost-skill', 'twice-listed'
 )
-Write-Fixture (Join-Path $broken 'manifest.psd1') "@{`n    Skills = @($(($listed | ForEach-Object { "'$_'" }) -join ', '))`n    RemovedSkills = @(`n        'twice-listed'`n        'Bad_Name'`n    )`n}`n"
+Write-Fixture (Join-Path $broken 'manifest.psd1') "@{`n    Skills = @($(($listed | ForEach-Object { "'$_'" }) -join ', '))`n    RemovedSkills = @(`n        'twice-listed'`n        'Bad_Name'`n        'stale-skill'`n    )`n}`n"
 Write-Skill $broken 'good-skill'
 Write-Fixture (Join-Path $broken 'skills/no-skill-file/agents/openai.yaml') "interface: {}`n"
 Write-Fixture (Join-Path $broken 'skills/no-frontmatter/SKILL.md') "# No frontmatter`n"
@@ -87,7 +88,9 @@ Write-Skill $broken 'long-file' -Body ((1..497 | ForEach-Object { "line $_" }) -
 Write-Skill $broken 'broken-link' -Body "See [missing](references/missing.md).`n"
 Write-Skill $broken 'no-openai' -WithOpenAi $false
 Write-Skill $broken 'unlisted-skill'
-Write-Fixture (Join-Path $broken 'evals/routing-cases.json') "{`"cases`": [`n  {`"query`": `"q`", `"expect`": `"retired-skill`", `"exclude`": [`"good-skill`", `"typo-skill`"]}`n]}`n"
+$coveredExpects = @($listed | Where-Object { $_ -ne 'good-skill' } | ForEach-Object { "  {`"query`": `"q`", `"expect`": `"$_`", `"exclude`": []}" })
+Write-Fixture (Join-Path $broken 'evals/routing-cases.json') ("{`"cases`": [`n" + (($coveredExpects + "  {`"query`": `"q`", `"expect`": `"retired-skill`", `"exclude`": [`"good-skill`", `"typo-skill`"]}") -join ",`n") + "`n]}`n")
+Write-Fixture (Join-Path $broken 'evals/instruction-cases.json') "{`"cases`": [{`"id`": `"stale-ref`", `"setup`": `"The stale-skill skill is available.`"}]}`n"
 Assert-BothLints $broken @(
     '[FAIL] no-skill-file: missing SKILL.md'
     '[FAIL] no-frontmatter: no YAML frontmatter'
@@ -109,8 +112,10 @@ Assert-BothLints $broken @(
     '[FAIL] Skill is both installed and removed: twice-listed'
     "[FAIL] evals/routing-cases.json: unknown skill 'retired-skill'"
     "[FAIL] evals/routing-cases.json: unknown skill 'typo-skill'"
+    "[FAIL] evals/routing-cases.json: active skill 'good-skill' has no positive expect case"
+    "[FAIL] evals/instruction-cases.json: references removed skill 'stale-skill'"
 )
-Write-Host '[OK] Broken fixture: both lints report the same 20 failures'
+Write-Host '[OK] Broken fixture: both lints report the same 22 failures'
 
 $noRouting = Join-Path $testRoot 'no-routing'
 Write-Fixture (Join-Path $noRouting 'manifest.psd1') "@{`n    Skills = @('good-skill')`n    RemovedSkills = @()`n}`n"

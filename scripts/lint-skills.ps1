@@ -1,3 +1,4 @@
+#requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -80,8 +81,11 @@ foreach ($listed in $manifest.RemovedSkills) {
 $routingFile = Join-Path $RepoRoot 'evals/routing-cases.json'
 if (Test-Path -LiteralPath $routingFile -PathType Leaf) {
     $routingText = Get-Content -LiteralPath $routingFile -Raw
-    $routedSkills = @(
+    $expectedSkills = @(
         [regex]::Matches($routingText, '"expect":[ \t]*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value }
+    ) | Sort-Object -Unique
+    $routedSkills = @(
+        $expectedSkills
         [regex]::Matches($routingText, '"exclude":[ \t]*\[([^\]\r\n]*)\]') | ForEach-Object {
             [regex]::Matches($_.Groups[1].Value, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value }
         }
@@ -89,8 +93,21 @@ if (Test-Path -LiteralPath $routingFile -PathType Leaf) {
     foreach ($routed in $routedSkills) {
         if ($manifest.Skills -notcontains $routed) { $problems.Add("evals/routing-cases.json: unknown skill '$routed'") }
     }
+    foreach ($listed in $manifest.Skills) {
+        if ($expectedSkills -notcontains $listed) { $problems.Add("evals/routing-cases.json: active skill '$listed' has no positive expect case") }
+    }
 } else {
     $problems.Add('evals/routing-cases.json not found')
+}
+
+$instructionFile = Join-Path $RepoRoot 'evals/instruction-cases.json'
+if (Test-Path -LiteralPath $instructionFile -PathType Leaf) {
+    $instructionText = Get-Content -LiteralPath $instructionFile -Raw
+    foreach ($listed in $manifest.RemovedSkills) {
+        if ($listed -match '^[a-z0-9-]{1,64}$' -and $instructionText -cmatch "(?<![a-z0-9-])$([regex]::Escape($listed))(?![a-z0-9-])") {
+            $problems.Add("evals/instruction-cases.json: references removed skill '$listed'")
+        }
+    }
 }
 
 if ($problems.Count -gt 0) {

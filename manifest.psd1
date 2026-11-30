@@ -20,6 +20,21 @@
             Home       = '.gemini/GEMINI.md'
             Repository = 'config/antigravity/GEMINI.md'
         }
+        @{
+            Name       = 'Agent doctor CLI'
+            Home       = 'bin/agent-doctor.ps1'
+            Repository = 'scripts/agent-doctor.ps1'
+        }
+        @{
+            Name       = 'Project Node runner CLI'
+            Home       = 'bin/repo-run.ps1'
+            Repository = 'scripts/repo-run.ps1'
+        }
+        @{
+            Name       = 'Shared agent CLI helpers'
+            Home       = 'bin/agent-tools-common.ps1'
+            Repository = 'scripts/agent-tools-common.ps1'
+        }
     )
 
     Directories = @()

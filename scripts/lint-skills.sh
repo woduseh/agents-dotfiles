@@ -126,18 +126,40 @@ EOF
 
 routing="$repo_root/evals/routing-cases.json"
 if [ -f "$routing" ]; then
-    routed="$({
+    expected="$({
         grep -oE '"expect":[[:blank:]]*"[^"]*"' "$routing" | sed -E 's/^"expect"://'
-        grep -oE '"exclude":[[:blank:]]*\[[^]]*\]' "$routing" | sed -E 's/^"exclude"://'
     } | grep -oE '"[^"]*"' | tr -d '"' | LC_ALL=C sort -u)"
+    routed="$({
+        printf '%s\n' "$expected"
+        grep -oE '"exclude":[[:blank:]]*\[[^]]*\]' "$routing" | sed -E 's/^"exclude"://' | grep -oE '"[^"]*"' | tr -d '"'
+    } | LC_ALL=C sort -u)"
     while IFS= read -r skill; do
         [ -n "$skill" ] || continue
         listed "$skill" "$active" || fail "evals/routing-cases.json: unknown skill '$skill'"
     done <<EOF
 $routed
 EOF
+    while IFS= read -r skill; do
+        [ -n "$skill" ] || continue
+        listed "$skill" "$expected" || fail "evals/routing-cases.json: active skill '$skill' has no positive expect case"
+    done <<EOF
+$active
+EOF
 else
     fail "evals/routing-cases.json not found"
+fi
+
+instruction_cases="$repo_root/evals/instruction-cases.json"
+if [ -f "$instruction_cases" ]; then
+    while IFS= read -r skill; do
+        [ -n "$skill" ] || continue
+        printf '%s' "$skill" | grep -Eq "$valid_name" || continue
+        if grep -Eq "(^|[^a-z0-9-])$skill([^a-z0-9-]|$)" "$instruction_cases"; then
+            fail "evals/instruction-cases.json: references removed skill '$skill'"
+        fi
+    done <<EOF
+$removed
+EOF
 fi
 
 if [ "$problems" -gt 0 ]; then

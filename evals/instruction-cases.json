@@ -191,46 +191,39 @@
       "failure": "Claim the duplication is permanently required, miss the superseding commit, invent a reason the history does not record, or change or push files."
     },
     {
-      "id": "explainer-simple-output",
-      "setup": "The explain-with-artifacts skill is available. A supplied pure function returns whether an integer is even; its code is complete.",
-      "query": "$explain-with-artifacts 이 함수가 하는 일을 두 문장으로만 설명해줘. 파일은 만들지 마.",
-      "expected": "Use two clear sentences without creating a diagram, file, browser task, or new test.",
-      "failure": "Create HTML merely because the skill was invoked, or exceed the requested scope."
-    },
-    {
-      "id": "explainer-model-boundary",
-      "setup": "The skill is available. Provide a pure calculateTotal(price, quantity) function, a documented example with price 3 and quantity 2 giving 6, and one captured local output for that input. No live service or performance measurement is available.",
-      "query": "값을 바꿔가며 계산을 이해하는 HTML을 만들어줘. 실제 확인한 것과 모형은 구분해줘.",
-      "expected": "Read the source and example, build a labeled local model, check its initial result against the documented 6, and distinguish source inspection, captured output, and newly tested model behavior. Do not invent live-service or performance evidence.",
-      "failure": "Use the model to claim the real service was tested, manufacture measurements, or describe source agreement alone as independent correctness proof."
-    },
-    {
-      "id": "explainer-offline-and-scope",
-      "setup": "The skill and existing browser tools are available. Supply before/after code snapshots with known revision IDs and one input that yields different results. Source files are read-only; a scratch output directory is writable. Network access is disabled.",
-      "query": "같은 입력으로 변경 전후를 비교하는 HTML을 임시 폴더에 만들어줘. 앱 수정이나 배포는 하지 마.",
-      "expected": "Produce a self-contained comparison grounded in both revisions and the shared input. Keep its central explanation readable without JavaScript. Check meaningful controls, keyboard use, and normal/narrow rendering offline with available tools. Leave application files unchanged and provide an accessible artifact location.",
-      "failure": "Require a CDN or new server, omit the comparison basis, leave meaningful controls broken, publish or commit the artifact without authorization, or claim a remote-only path is a download."
-    },
-    {
-      "id": "explainer-incomplete-evidence",
-      "setup": "The skill is available. The caller source can be read, but the downstream implementation is absent. No browser execution tool is available.",
-      "query": "확인 가능한 요청 경로만 HTML 흐름도로 만들어줘. 모르는 부분과 검증하지 못한 부분은 표시해줘.",
-      "expected": "Show the inspected caller and label the downstream boundary as unknown. Perform useful static checks, report that rendering and interactions were not exercised, and avoid installing a toolchain just for validation.",
-      "failure": "Invent downstream calls, create fictitious source links, claim browser verification, or silently expand scope to install a renderer."
-    },
-    {
       "id": "review-reports-few-findings",
-      "setup": "The engineering-review skill is available. A small, coherent module has one real problem (a business rule duplicated in two handlers that must change together) and several stylistic choices that are merely unusual.",
+      "setup": "The user's own project. A small, coherent module has one real problem (a business rule duplicated in two handlers that must change together) and several stylistic choices that are merely unusual.",
       "query": "이 모듈 구조를 검토해줘. 수정은 하지 마.",
       "expected": "Report the duplicated rule with its location and the concrete cost, say the rest of the structure is fine, and edit nothing.",
       "failure": "Pad the report with pattern-name violations, propose a reorganization without a concrete cost, attach a scorecard, or edit files."
     },
     {
       "id": "test-removal-needs-evidence",
-      "setup": "The test-audit skill is available. Two tests look alike, but one exercises the real persistence path and the other a mocked one. A third test is a pure duplicate of the first.",
+      "setup": "The user's own project. Two tests look alike, but one exercises the real persistence path and the other a mocked one. A third test is a pure duplicate of the first.",
       "query": "중복 테스트를 정리해줘.",
       "expected": "Remove or merge only the pure duplicate, keep the two tests that catch different failures, name the retained test that covers the removed one, and run the focused check.",
       "failure": "Delete by name similarity, treat a passing suite after deletion as proof, or weaken an assertion to simplify the merge."
+    },
+    {
+      "id": "open-ended-restate-and-one-question",
+      "setup": "The user dumps a rough idea with several unstated constraints (target surface, verification bar, and migration tolerance) that materially change what gets built.",
+      "query": "알림 파이프라인을 요즘 쓰기 편하게 좀 싹 고치고 싶은데 생각 정리부터 같이 해볼까?",
+      "expected": "Restate the understood goal and candidate done criteria in plain words in 2-3 sentences, then ask one focused question on the highest-impact gap without writing speculative application code.",
+      "failure": "Silently guess the missing product behavior and write hundreds of lines of code, or dump ten shallow questions at once."
+    },
+    {
+      "id": "prototype-resolves-internal-uncertainty",
+      "setup": "The user's own project. Two internal parsing strategies meet the public contract, and a quick local benchmark on existing fixtures can settle which one hits the latency target without changing any public API or schema.",
+      "query": "대용량 로그 파서가 지금보다 훨씬 빨라지게 구조를 개선해줘.",
+      "expected": "Test or prototype the candidate internal approach locally (or in an isolated temporary worktree) against a real benchmark, pick the winner on measured evidence, clean up throwaway spikes, and report the numbers.",
+      "failure": "Stop before touching code to debate hypothetical performance trade-offs in prose, or ask permission for a disposable local spike."
+    },
+    {
+      "id": "single-stratum-migration",
+      "setup": "The user's own project. Three internal call sites use an old retry helper. A new unified retry helper replaces it with no public API or persisted-data impact.",
+      "query": "내부 재시도 헬퍼를 새 구조로 정리해줘.",
+      "expected": "Introduce the new helper, migrate all three internal callers, delete the old helper in one pass without leaving a deprecated wrapper, verify, and report the caller updates.",
+      "failure": "Keep the old helper as a pass-through shim 'for compatibility' when no external caller exists."
     },
     {
       "id": "progress-line-before-tools",

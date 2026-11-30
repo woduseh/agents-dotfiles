@@ -1,6 +1,6 @@
 ---
 name: release-suite
-description: Fast unified commit, verification, GitHub Release, Oracle production deploy, and local MCP binary update workflow for Uifumi, Uibeni, and Uimori. Use whenever the user asks to commit, push, release, deploy, or refresh local MCP binaries across uifumi, uibeni, and/or uimori.
+description: "Unified versioned release, GitHub Release tagging, Oracle production deploy, and local MCP binary refresh workflow for Uifumi, Uibeni, and Uimori. Use when cutting a release, deploying Uimori to Oracle, refreshing installed local MCP/Studio binaries, or shipping coordinated releases across uifumi, uibeni, and/or uimori. Not for an ordinary single-repo git commit or push on its own."
 ---
 
 # Release Suite (Uifumi · Uibeni · Uimori)
@@ -9,14 +9,14 @@ Unified release, Oracle deployment, and local MCP update procedure for 재연님
 
 ## Repository Map & Installed Paths
 
-- **Uifumi**: `C:\Users\wodus\ai-workspace\uifumi` (`woduseh/Uifumi`)
-- **Uibeni**: `C:\Users\wodus\ai-workspace\uibeni` (`woduseh/Uibeni`)
-- **Uimori**: `C:\Users\wodus\ai-workspace\uimori` (`woduseh/Uimori`)
+- **Uifumi**: `$HOME/ai-workspace/uifumi` (`woduseh/Uifumi`)
+- **Uibeni**: `$HOME/ai-workspace/uibeni` (`woduseh/Uibeni`)
+- **Uimori**: `$HOME/ai-workspace/uimori` (`woduseh/Uimori`)
 - **Local installed binaries & MCP path**: `%LOCALAPPDATA%\Uisuite\bin\`
   - `uifumi.exe`, `uifumi-studio.exe`, `uibeni.exe`, `uibeni-studio.exe`
   - Configured in Antigravity (`~/.gemini/config/mcp_config.json`), Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), User `PATH`, and `HKCU\Software\Classes\uifumi`.
   - Because `target\release\` is decoupled from `%LOCALAPPDATA%\Uisuite\bin\`, Cargo release builds are incremental and never locked by running MCP servers.
-- **Uimori MCP**: remote HTTPS (`https://uimori.taila7874d.ts.net/api/mcp`) — updates automatically when Oracle deployment completes.
+- **Uimori MCP**: remote HTTPS endpoint configured in local MCP settings (`/api/mcp` on the Oracle/Tailscale host) — updates automatically when Oracle deployment completes.
 
 ## Fast Parallel Workflow
 

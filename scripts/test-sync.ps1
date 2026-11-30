@@ -1,3 +1,4 @@
+#requires -Version 7.0
 [CmdletBinding()]
 param()
 
@@ -45,7 +46,9 @@ function Get-Snapshot {
     ) -join "`n"
 }
 
-foreach ($relative in @('manifest.psd1', 'scripts/sync.ps1', 'config/codex/AGENTS.md', 'config/claude/CLAUDE.md', 'config/claude/agents/advisor.md', 'config/antigravity/GEMINI.md')) {
+$rawManifest = Import-PowerShellDataFile (Join-Path $repoRoot 'manifest.psd1')
+$fixtureFiles = @('manifest.psd1', 'scripts/sync.ps1') + @($rawManifest.Files | ForEach-Object { $_.Repository }) | Sort-Object -Unique
+foreach ($relative in $fixtureFiles) {
     Write-Fixture (Join-Path $fixtureRepo $relative) (Get-Content -LiteralPath (Join-Path $repoRoot $relative) -Raw)
 }
 $manifestText = Get-Content -LiteralPath (Join-Path $fixtureRepo 'manifest.psd1') -Raw

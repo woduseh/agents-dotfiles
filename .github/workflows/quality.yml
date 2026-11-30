@@ -1,0 +1,32 @@
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint skills
+        shell: pwsh
+        run: ./scripts/lint-skills.ps1
+      - name: Verify PowerShell and Bash lint parity
+        shell: pwsh
+        run: ./scripts/test-lint-skills.ps1
+      - name: Verify sync, backup, and link safety
+        shell: pwsh
+        run: ./scripts/test-sync.ps1

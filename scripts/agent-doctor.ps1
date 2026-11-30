@@ -36,7 +36,7 @@ try {
     $project = Get-AgentProject $ProjectPath
     Add-AgentUserPath
     $resolved = @{}
-    foreach ($name in @('git', 'gh', 'fnm', 'uv', 'jq', 'node', 'python', 'handle', 'es')) {
+    foreach ($name in @('git', 'gh', 'fnm', 'uv', 'jq', 'node', 'python', 'rg', 'fd', 'ps-run', 'fast-search', 'fast-find', 'repo-map', 'handle', 'es')) {
         $tool = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $tool) {
             $status = if ($name -in @('git', 'fnm', 'uv', 'jq')) { 'FAIL' } else { 'WARN' }
@@ -50,7 +50,7 @@ try {
             Add-Check $name 'INFO' $tool.Source $detail
             continue
         }
-        $flags = if ($name -eq 'es') { @('-version') } else { @('--version') }
+        $flags = if ($name -eq 'es') { @('-version') } elseif ($name -in @('ps-run', 'fast-search', 'fast-find', 'repo-map')) { @('--help') } else { @('--version') }
         $probe = Get-ToolProbe $tool.Source $flags
         $status = if ($probe.ExitCode -eq 0) { 'OK' } elseif ($name -in @('git','fnm','uv','jq')) { 'FAIL' } else { 'WARN' }
         if ($name -eq 'node' -and $status -eq 'OK' -and $project.NodeVersion -and
