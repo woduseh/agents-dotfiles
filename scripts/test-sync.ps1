@@ -184,3 +184,4 @@ Invoke-Sync Install -Apply $true -HomePath $rootLinkedHome -ExpectedExit 1
 Assert-True ((Get-Snapshot $outside) -eq $outsideBefore) 'Linked install root changed outside files'
 Write-Host '[OK] Linked install root rejected'
 Write-Host "Fixtures retained at $testRoot"
+exit 0

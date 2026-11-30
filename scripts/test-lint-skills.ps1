@@ -123,3 +123,4 @@ Write-Skill $noRouting 'good-skill'
 Assert-BothLints $noRouting @('[FAIL] evals/routing-cases.json not found')
 Write-Host '[OK] Missing routing seeds reported by both lints'
 Write-Host "Fixtures retained at $testRoot"
+exit 0
