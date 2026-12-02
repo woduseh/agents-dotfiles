@@ -1,6 +1,9 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 [CmdletBinding()]
-param([string[]]$NodeVersions = @('24.21.0', '26.10.0'))
+param(
+    [string[]]$NodeVersions = @('24.21.0', '26.10.0'),
+    [switch]$KeepFixtures
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -72,4 +75,8 @@ $bad = (Invoke-TestScript $doctor @('-ProjectPath', $invalidProject, '-Json') 2)
 Assert-True ($bad.Error -match 'Conflicting') 'Conflicting version files were not diagnosed.'
 Assert-True ($env:Path -eq $originalPath -and (Get-Location).Path -eq $originalLocation) 'Parent environment changed.'
 Write-Host '[OK] Missing/unavailable/conflicting pins, no fallback execution, parent PATH/cwd preserved'
-Write-Host "Fixtures: $testRoot"
+if ($KeepFixtures) {
+    Write-Host "Fixtures: $testRoot"
+} elseif (Test-Path -LiteralPath $testRoot) {
+    Remove-Item -LiteralPath $testRoot -Recurse -Force
+}

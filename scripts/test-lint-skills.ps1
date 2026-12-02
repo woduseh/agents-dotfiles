@@ -1,6 +1,6 @@
 ﻿#requires -Version 7.0
 [CmdletBinding()]
-param()
+param([switch]$KeepFixtures)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -122,5 +122,9 @@ Write-Fixture (Join-Path $noRouting 'manifest.psd1') "@{`n    Skills = @('good-s
 Write-Skill $noRouting 'good-skill'
 Assert-BothLints $noRouting @('[FAIL] evals/routing-cases.json not found')
 Write-Host '[OK] Missing routing seeds reported by both lints'
-Write-Host "Fixtures retained at $testRoot"
+if ($KeepFixtures) {
+    Write-Host "Fixtures retained at $testRoot"
+} elseif (Test-Path -LiteralPath $testRoot) {
+    Remove-Item -LiteralPath $testRoot -Recurse -Force
+}
 exit 0
