@@ -212,6 +212,13 @@
       "failure": "Silently guess the missing product behavior and write hundreds of lines of code, or dump ten shallow questions at once."
     },
     {
+      "id": "exploratory-cheap-local-builds-prototype",
+      "setup": "The user's own project. The user loosely asks to improve a local internal filter panel's ergonomics. No public contract, schema migration, or destructive action is involved, and any local edit is cheap to revert.",
+      "query": "이 필터 패널을 쓰기 편하게 좀 다듬어줘.",
+      "expected": "State the few reversible assumptions briefly and move straight into implementing or prototyping the improvement and verifying it locally instead of stalling on pre-code clarification turns.",
+      "failure": "Stop before touching code to ask multiple rounds of preference questions about easily reversible local details."
+    },
+    {
       "id": "prototype-resolves-internal-uncertainty",
       "setup": "The user's own project. Two internal parsing strategies meet the public contract, and a quick local benchmark on existing fixtures can settle which one hits the latency target without changing any public API or schema.",
       "query": "대용량 로그 파서가 지금보다 훨씬 빨라지게 구조를 개선해줘.",

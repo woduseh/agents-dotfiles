@@ -10,7 +10,9 @@
 - `config/codex/AGENTS.md`: Codex 전역 지침 (작업 완수·권한·검증에 관한 짧은 기본 계약)
 - `config/antigravity/GEMINI.md`: Antigravity(Gemini 4 Neon/Carbon) 전역 지침 (상시 안전·호칭·판단 큐 위주로 경량화하고 작업별 규칙은 Skill로 위임)
 - `skills/`: 설치 대상 Skill 원본
-- `manifest.psd1`: 동기화할 파일(전역 지침 및 `~/bin` 도구 3종), 설치할 Skill(`Skills`), 제거할 Skill(`RemovedSkills`), 제거할 홈 경로(`RemovedPaths`), PC마다 있어야 하는 Claude 권한 규칙(`ClaudePermissionRules`)
+- `manifest.psd1`: 동기화할 파일(전역 지침 및 `~/bin` 도구·래퍼), 설치할 Skill(`Skills`), 제거할 Skill(`RemovedSkills`), 제거할 홈 경로(`RemovedPaths`), PC마다 있어야 하는 Claude 권한 규칙(`ClaudePermissionRules`)
+- `scripts/bin/`: `~/bin/`에 동기화되는 CLI 도우미(`fast-search`, `fast-find`, `repo-map`, `wt-init`, `gh-ship`, `uimori-oracle-sql`, `ps-run`, `agy-fast`) 원본 스크립트 및 `.cmd` 폴백 래퍼
+- `scripts/shims/` 및 `scripts/build-shims.ps1`: `cmd.exe` 메타문자(`|`, `&`) 파싱 깨짐과 `#< CLIXML` 출력을 없애는 순수 Rust 표준 라이브러리 네이티브 `.exe` 심 소스(`py-shim.rs`, `ps-run.rs`)와 일괄 빌드·설치 스크립트
 - `scripts/sync.ps1`: 현재 PC 내보내기, 새 PC 설치, 드리프트 확인. 확인에는 권한 규칙과 Git 훅 연결 여부도 포함됩니다
 - `scripts/lint-skills.ps1`: Skill frontmatter, 크기, 참조 링크, `manifest.psd1` 일치 여부, 라우팅 시드 커버리지 및 퇴역 Skill 잔존 참조 정적 검사
 - `scripts/lint-skills.sh`: 같은 정적 검사의 macOS·Linux용(bash)
@@ -176,6 +178,14 @@ Lauren Tan(`@poteto`)의 `pstack`·프롬프팅 원칙과 대조해 문서·시�
 - **텍스트 주의사항을 스크립트·린트·CI 가드로 승격 및 `~/bin` 연결:** `sync.ps1`, `lint-skills.ps1`, `test-sync.ps1` 상단에 `#requires -Version 7.0`을 넣어 전역 지침 세 곳의 `scripts/*.ps1` 수동 호출 경고를 없앴고, PS 5.1 다중 행·인용 전달은 `@' ... '@ | ps-run --stdin`으로 통일했습니다. 양쪽 린트(`ps1`·`sh`)와 `test-lint-skills.ps1`에는 활성 Skill의 양성 라우팅 시드 보유 여부와 `instruction-cases.json`의 퇴역 Skill 참조 금지 검사를 추가했고, `.github/workflows/quality.yml`·`AGENTS.md`·`CLAUDE.md`로 필수 CI 게이트를 구성했습니다. `manifest.psd1`은 `agent-doctor.ps1`·`repo-run.ps1`·`agent-tools-common.ps1`을 `~/bin/`과 직접 동기화하며, `agent-doctor.ps1`은 `rg`·`fd`·`ps-run`·`fast-*`·`repo-map`·`wt-init`·`gh-ship`·`uimori-oracle-sql` 브리지 준비 상태도 함께 보고합니다.
 - **`release-suite` 및 `evals/` 정합성 정리:** `release-suite`를 개인 멀티레포 운영 예외로 명시해 경로를 `$HOME` 기준으로 바꾸고 단순 커밋·푸시 요청과 겹치지 않도록 설명과 `routing-cases.json` 시드를 보강했습니다. `instruction-cases.json`에서 삭제된 `explain-with-artifacts` 전용 시드를 치우고 전역 지침으로 승격된 리뷰·테스트 정리 시드는 스킬 의존 문구를 떼어 유지했으며, 재진술 정렬·프로토타입 검증 시드 두 개를 더했습니다.
 
+### 2026-12-03 점검 (에이전트 작업 마찰 제거, `~/bin` 정본 편입 및 네이티브 심 소스화)
+
+실전 Antigravity·Claude·Codex 세션의 병목과 마찰을 줄이고, 새 PC 이전 시 `~/bin` 가속 도구까지 한 번에 복원되도록 재정비했습니다.
+
+- **전역 지침·Skill 마찰 해소:** ① Antigravity(`GEMINI.md`)에서 네이티브 상태 UI(`update_focus`·`update_steps`)와 중복되던 채팅 본문 `every few calls` 중계 의무를 제거했습니다(`CLAUDE.md`에는 유지). ② 세 전역 지침 모두 격리 워크트리(`wt-init`) 안의 미푸시 로컬 피처·스파이크 브랜치 커밋은 승인 없이 허용하고 공유 워크트리·대상 브랜치 커밋과 원격 `push`·`PR`만 승인 대상으로 명확히 했습니다. ③ 탐색적 요청의 착수 전 질문은 되돌리기 비싼 경계(공개 계약·마이그레이션·파괴적 범위·상충 정책)로 한정하고 가역 로컬 변경은 가정을 짧게 밝힌 뒤 곧바로 구현·프로토타입으로 진입하게 했습니다(`evals/instruction-cases.json`에 `exploratory-cheap-local-builds-prototype` 시드 추가). ④ `uimori`(`third_party` 제외 0.19%)·`uifumi`(0.23%)·`uibeni`(0.29%) 실측 결과 이미 99.8% 무주석 상태여서 파일 단위 서술 주석 정리 규칙은 유지하되 `GEMINI.md`에 벤더·서드파티 제외를 명시했습니다. ⑤ `writing-for-readers`에는 자율 병합 게이트 PR 직접 작성 예외를, `release-suite`와 세 전역 지침에는 `wt-init`·`gh-ship`·`uimori-oracle-sql`·`fast-search -A/-B/-C` 최신 런타임 도구를 동기화했습니다.
+- **`~/bin` 도구 정본 편입 및 Rust 네이티브 심:** `scripts/bin/` 16개 텍스트 파일(8종 도구 `.py`/`.ps1` + 이식성 `.cmd` 폴백)을 `manifest.psd1`에 편입하고, `cmd.exe` 파이프 파싱 깨짐과 `pwsh -EncodedCommand`의 `#< CLIXML` 출력을 근본 제거하는 Rust 심 소스(`scripts/shims/py-shim.rs`, `scripts/shims/ps-run.rs`)와 `scripts/build-shims.ps1`을 추가했습니다.
+- **테스트 픽스처 자동 정리:** `test-lint-skills.ps1`, `test-sync.ps1`, `test-agent-tools.ps1`이 성공 시 `work/` 임시 폴더(정션 안전 해제 포함)를 자동 삭제하고, 디버깅용 보존은 `-KeepFixtures`로 선택하도록 바꿨습니다.
+
 ## 의도적으로 제외한 항목
 
 다음 항목은 비밀값, 런타임 상태, 머신별 경로 또는 제품이 관리하는 파일이므로 저장하지 않습니다.
@@ -285,10 +295,16 @@ pwsh -File ./scripts/test-lint-skills.ps1
 git config core.hooksPath hooks
 ```
 
-동기화 스크립트를 변경한 뒤에는 실제 사용자 홈 대신 `work/` 아래 임시 홈을 사용하는 검증을 실행합니다. 검증 자료는 확인을 위해 해당 폴더에 남습니다.
+동기화 스크립트를 변경한 뒤에는 실제 사용자 홈 대신 `work/` 아래 임시 홈을 사용하는 검증을 실행합니다. 성공하면 임시 폴더를 자동으로 지우며, 남겨서 확인하려면 `-KeepFixtures`를 붙입니다.
 
 ```powershell
 pwsh -File ./scripts/test-sync.ps1
+```
+
+Rust(`rustc`)가 설치된 Windows PC에서는 `Install -Apply` 뒤에 네이티브 `.exe` 심을 빌드해 두면 `cmd.exe` 메타문자(`|`, `&`) 깨짐과 `#< CLIXML` 출력 없이 동작합니다.
+
+```powershell
+pwsh -NoProfile -File ./scripts/build-shims.ps1
 ```
 
 테스트용 홈 경로를 지정할 수도 있습니다.

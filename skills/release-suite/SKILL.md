@@ -53,3 +53,5 @@ npm.cmd run release:cut -- --version X.Y.Z --notes-file <temp-notes.md> --push -
 
 - Oracle's `oracle-update.py` caches `node_modules` by dependency-only hash (`uimori:deps-<hash>`, ignoring root `"version"`), so version-bump deployments skip `npm ci`.
 - Always check the resulting `output/release/oracle/<run>/summary.json` (`status: PASS`, `writes: OPEN`, `rollback: NOT_NEEDED`, `smoke.status: PASS`, `retention.status: PASS`).
+- `release:cut` accepts pre-edited `README.ko.md` and `README.md` summary banners (alongside `docs/DATA-MIGRATIONS.md` and `docs/UPDATES.md`), so banner updates + `npm.cmd run release:cut -- --version X.Y.Z --notes-file <temp-notes.md> --push --deploy` run in a single command.
+- Companion `~/bin/` helpers: `wt-init <worktree> <branch>` (isolated worktree + offline `npm ci`), `gh-ship --worktree <wt> --title ... --body-file ... --merge` (rebase + auto-reverify + race-free CI watch + safe worktree removal + squash-merge + `main` fast-forward), and `uimori-oracle-sql --overview|<sql>` (strictly read-only Oracle SQLite inspection).

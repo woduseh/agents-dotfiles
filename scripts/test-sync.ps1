@@ -1,6 +1,6 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param()
+param([switch]$KeepFixtures)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -183,5 +183,13 @@ New-Item -ItemType Junction -Path (Join-Path $rootLinkedHome '.agents/skills') -
 Invoke-Sync Install -Apply $true -HomePath $rootLinkedHome -ExpectedExit 1
 Assert-True ((Get-Snapshot $outside) -eq $outsideBefore) 'Linked install root changed outside files'
 Write-Host '[OK] Linked install root rejected'
-Write-Host "Fixtures retained at $testRoot"
+if ($KeepFixtures) {
+    Write-Host "Fixtures retained at $testRoot"
+} elseif (Test-Path -LiteralPath $testRoot) {
+    Get-ChildItem -LiteralPath $testRoot -Recurse -Force -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } |
+        Sort-Object { $_.FullName.Length } -Descending |
+        ForEach-Object { [IO.Directory]::Delete($_.FullName, $false) }
+    Remove-Item -LiteralPath $testRoot -Recurse -Force
+}
 exit 0

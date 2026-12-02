@@ -12,7 +12,7 @@ Someone deciding whether to approve, upgrade, or act needs the verdict in second
 - Cover in a few lines: what changes for the reader, what action (if any) they need to take, and any material risk or unverified boundary. Never hide a caveat or risk inside the fold.
 - Fit the framing to the audience: users care about impact on their workflow and data; PR reviewers care about behavior changes and what deserves direct inspection.
 - Preserve the user's wording when they supplied a draft.
-- Because the visible layer represents 재연님's judgment about what deserves the reader's time, present it as a draft to choose from or edit.
+- Because the visible layer represents 재연님's judgment about what deserves the reader's time, present it as a draft to choose from or edit—except when opening or updating a pull request directly under an opted-in project merge gate (such as `gh-ship`), where you apply it to the PR body without pausing.
 
 ## Folded layer (for evidence)
 
