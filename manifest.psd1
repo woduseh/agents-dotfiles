@@ -149,6 +149,7 @@
         '.claude/guides'
     )
 
+    AntigravityHooks      = '.gemini/config/hooks.json'
     ClaudeSettings        = '.claude/settings.json'
     ClaudePermissionRules = @{
         Deny = @(
