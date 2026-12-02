@@ -27,3 +27,9 @@ jobs:
         run: pwsh -NoProfile -File ./scripts/test-lint-skills.ps1
       - name: Verify sync, backup, and link safety
         run: pwsh -NoProfile -File ./scripts/test-sync.ps1
+      - name: Build native Rust shims and hook
+        run: pwsh -NoProfile -File ./scripts/build-shims.ps1 -OutDir ./work/ci-shims
+      - name: Verify Antigravity hook unit tests
+        env:
+          AGY_HOOK_EXE: ./work/ci-shims/agy-hook.exe
+        run: python ./scripts/test-agy-hook.py -v

@@ -35,6 +35,16 @@ function Write-Settings {
     $rules = $manifest.ClaudePermissionRules
     $settings = @{ permissions = @{ allow = @('Bash(npm test *)'); deny = @($rules.Deny); ask = @($rules.Ask) } }
     Write-Fixture (Join-Path $HomePath $manifest.ClaudeSettings) ($settings | ConvertTo-Json -Depth 4)
+    if ($manifest.ContainsKey('AntigravityHooks')) {
+        $hookExe = [IO.Path]::GetFullPath((Join-Path $HomePath 'bin/agy-hook.exe'))
+        $hooks = @{
+            'antigravity-speedup' = @{
+                enabled      = $true
+                SessionStart = @(@{ type = 'command'; command = $hookExe; timeout = 5 })
+            }
+        }
+        Write-Fixture (Join-Path $HomePath $manifest.AntigravityHooks) ($hooks | ConvertTo-Json -Depth 6)
+    }
 }
 
 function Get-Snapshot {
@@ -109,6 +119,13 @@ Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput "[PERMISSION-MISSING] deny: $f
 Remove-Item -LiteralPath $settingsPath
 Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput "[PERMISSION-MISSING] ask: $($manifest.ClaudePermissionRules.Ask[0])"
 Write-Fixture $settingsPath $settingsText
+if ($IsWindows -and $manifest.ContainsKey('AntigravityHooks')) {
+    $hooksPath = Join-Path $fixtureHome $manifest.AntigravityHooks
+    $hooksText = Get-Content -LiteralPath $hooksPath -Raw
+    Remove-Item -LiteralPath $hooksPath
+    Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput '[HOOK-CONFIG-MISSING]'
+    Write-Fixture $hooksPath $hooksText
+}
 Invoke-Sync Check -ExpectedOutput '[SKIP] Git hook'
 & git -C $fixtureRepo init --quiet
 Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput '[HOOK-MISSING]'

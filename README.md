@@ -9,10 +9,11 @@
 - `config/claude/agents/advisor.md`: Claude Code 서브에이전트. Fable이 아닌 메인 모델 세션에서 사용자가 요청할 때와 정해진 세 시점(되돌리기 비싼 결정 전, 진단 두 번 실패 후, 지침·Skill 변경 마무리 전)에 쓰며, Fable·effort high로 고정하고 파일을 수정하지 못합니다
 - `config/codex/AGENTS.md`: Codex 전역 지침 (작업 완수·권한·검증에 관한 짧은 기본 계약)
 - `config/antigravity/GEMINI.md`: Antigravity(Gemini 4 Neon/Carbon) 전역 지침 (상시 안전·호칭·판단 큐 위주로 경량화하고 작업별 규칙은 Skill로 위임)
+- `config/antigravity/hooks.json`: Antigravity `antigravity-speedup` 훅 설정 템플릿(`{{AGY_HOOK_EXE}}` 치환 대상)
 - `skills/`: 설치 대상 Skill 원본
-- `manifest.psd1`: 동기화할 파일(전역 지침 및 `~/bin` 도구·래퍼), 설치할 Skill(`Skills`), 제거할 Skill(`RemovedSkills`), 제거할 홈 경로(`RemovedPaths`), PC마다 있어야 하는 Claude 권한 규칙(`ClaudePermissionRules`)
+- `manifest.psd1`: 동기화할 파일(전역 지침 및 `~/bin` 도구·래퍼), 설치할 Skill(`Skills`), 제거할 Skill(`RemovedSkills`), 제거할 홈 경로(`RemovedPaths`), Antigravity 훅 설정 경로(`AntigravityHooks`), PC마다 있어야 하는 Claude 권한 규칙(`ClaudePermissionRules`)
 - `scripts/bin/`: `~/bin/`에 동기화되는 CLI 도우미(`fast-search`, `fast-find`, `repo-map`, `wt-init`, `gh-ship`, `uimori-oracle-sql`, `ps-run`, `agy-fast`) 원본 스크립트 및 `.cmd` 폴백 래퍼
-- `scripts/shims/` 및 `scripts/build-shims.ps1`: `cmd.exe` 메타문자(`|`, `&`) 파싱 깨짐과 `#< CLIXML` 출력을 없애는 순수 Rust 표준 라이브러리 네이티브 `.exe` 심 소스(`py-shim.rs`, `ps-run.rs`)와 일괄 빌드·설치 스크립트
+- `scripts/shims/`, `scripts/build-shims.ps1`, `scripts/test-agy-hook.py`: `cmd.exe` 메타문자(`|`, `&`) 깨짐·`#< CLIXML` 노이즈·WindowsApps `python3` 충돌을 막고 Antigravity 도구 호출을 가속·보호하는 순수 Rust 표준 라이브러리 소스(`py-shim.rs`, `ps-run.rs`, `python3-shim.rs`, `agy-hook.rs`), 9종 일괄 빌드·`hooks.json` 연결 스크립트, 이식 가능한 훅 단위 테스트
 - `scripts/sync.ps1`: 현재 PC 내보내기, 새 PC 설치, 드리프트 확인. 확인에는 권한 규칙과 Git 훅 연결 여부도 포함됩니다
 - `scripts/lint-skills.ps1`: Skill frontmatter, 크기, 참조 링크, `manifest.psd1` 일치 여부, 라우팅 시드 커버리지 및 퇴역 Skill 잔존 참조 정적 검사
 - `scripts/lint-skills.sh`: 같은 정적 검사의 macOS·Linux용(bash)
@@ -183,7 +184,7 @@ Lauren Tan(`@poteto`)의 `pstack`·프롬프팅 원칙과 대조해 문서·시�
 실전 Antigravity·Claude·Codex 세션의 병목과 마찰을 줄이고, 새 PC 이전 시 `~/bin` 가속 도구까지 한 번에 복원되도록 재정비했습니다.
 
 - **전역 지침·Skill 마찰 해소:** ① Antigravity(`GEMINI.md`)에서 네이티브 상태 UI(`update_focus`·`update_steps`)와 중복되던 채팅 본문 `every few calls` 중계 의무를 제거했습니다(`CLAUDE.md`에는 유지). ② 세 전역 지침 모두 격리 워크트리(`wt-init`) 안의 미푸시 로컬 피처·스파이크 브랜치 커밋은 승인 없이 허용하고 공유 워크트리·대상 브랜치 커밋과 원격 `push`·`PR`만 승인 대상으로 명확히 했습니다. ③ 탐색적 요청의 착수 전 질문은 되돌리기 비싼 경계(공개 계약·마이그레이션·파괴적 범위·상충 정책)로 한정하고 가역 로컬 변경은 가정을 짧게 밝힌 뒤 곧바로 구현·프로토타입으로 진입하게 했습니다(`evals/instruction-cases.json`에 `exploratory-cheap-local-builds-prototype` 시드 추가). ④ `uimori`(`third_party` 제외 0.19%)·`uifumi`(0.23%)·`uibeni`(0.29%) 실측 결과 이미 99.8% 무주석 상태여서 파일 단위 서술 주석 정리 규칙은 유지하되 `GEMINI.md`에 벤더·서드파티 제외를 명시했습니다. ⑤ `writing-for-readers`에는 자율 병합 게이트 PR 직접 작성 예외를, `release-suite`와 세 전역 지침에는 `wt-init`·`gh-ship`·`uimori-oracle-sql`·`fast-search -A/-B/-C` 최신 런타임 도구를 동기화했습니다.
-- **`~/bin` 도구 정본 편입 및 Rust 네이티브 심:** `scripts/bin/` 16개 텍스트 파일(8종 도구 `.py`/`.ps1` + 이식성 `.cmd` 폴백)을 `manifest.psd1`에 편입하고, `cmd.exe` 파이프 파싱 깨짐과 `pwsh -EncodedCommand`의 `#< CLIXML` 출력을 근본 제거하는 Rust 심 소스(`scripts/shims/py-shim.rs`, `scripts/shims/ps-run.rs`)와 `scripts/build-shims.ps1`을 추가했습니다.
+- **`~/bin` 도구·Antigravity 훅 정본 편입 및 Rust 네이티브 심:** `scripts/bin/` 16개 텍스트 파일(8종 도구 `.py`/`.ps1` + 이식성 `.cmd` 폴백)을 `manifest.psd1`에 편입했고, `scripts/shims/`에 순수 Rust 표준 라이브러리 4종(`py-shim.rs`, `ps-run.rs`, `python3-shim.rs`, `agy-hook.rs` — 계정명 하드코딩 제거)과 `config/antigravity/hooks.json` 템플릿, `scripts/build-shims.ps1 -InstallHooks`, `scripts/test-agy-hook.py`, `sync.ps1 -Mode Check`의 `[HOOK-CONFIG-MISSING]` 점검, 그리고 GitHub Actions `quality` CI 검증까지 연결했습니다.
 - **테스트 픽스처 자동 정리:** `test-lint-skills.ps1`, `test-sync.ps1`, `test-agent-tools.ps1`이 성공 시 `work/` 임시 폴더(정션 안전 해제 포함)를 자동 삭제하고, 디버깅용 보존은 `-KeepFixtures`로 선택하도록 바꿨습니다.
 
 ## 의도적으로 제외한 항목
@@ -301,10 +302,11 @@ git config core.hooksPath hooks
 pwsh -File ./scripts/test-sync.ps1
 ```
 
-Rust(`rustc`)가 설치된 Windows PC에서는 `Install -Apply` 뒤에 네이티브 `.exe` 심을 빌드해 두면 `cmd.exe` 메타문자(`|`, `&`) 깨짐과 `#< CLIXML` 출력 없이 동작합니다.
+Rust(`rustc`)가 설치된 Windows PC에서는 `Install -Apply` 뒤에 네이티브 `.exe` 심 9종(`agy-hook.exe`, `python3.exe`, `ps-run.exe`, Python 심 6종)을 빌드하고 `~/.gemini/config/hooks.json`까지 한 번에 연결합니다.
 
 ```powershell
-pwsh -NoProfile -File ./scripts/build-shims.ps1
+pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
+python ./scripts/test-agy-hook.py
 ```
 
 테스트용 홈 경로를 지정할 수도 있습니다.

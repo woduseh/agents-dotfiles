@@ -144,6 +144,45 @@ function Test-PermissionRules {
     $true
 }
 
+function Test-AntigravityHooks {
+    if (-not $IsWindows) {
+        Write-Host '[SKIP] Antigravity hook (Windows-only native binary)'
+        return $true
+    }
+    if (-not $manifest.ContainsKey('AntigravityHooks')) {
+        return $true
+    }
+    $hooksPath = Get-HomePath $manifest.AntigravityHooks 'Antigravity hooks'
+    $expectedExe = [IO.Path]::GetFullPath((Join-Path $homeRoot 'bin/agy-hook.exe'))
+    if (-not (Test-Path -LiteralPath $hooksPath -PathType Leaf)) {
+        Write-Host '[HOOK-CONFIG-MISSING] Install with: pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks'
+        return $false
+    }
+    try {
+        $hooks = Get-Content -LiteralPath $hooksPath -Raw | ConvertFrom-Json -AsHashtable
+    } catch {
+        Write-Host "[HOOK-CONFIG-MISSING] Invalid JSON in $($manifest.AntigravityHooks)"
+        return $false
+    }
+    if (-not $hooks.ContainsKey('antigravity-speedup')) {
+        Write-Host '[HOOK-CONFIG-MISSING] Missing antigravity-speedup in .gemini/config/hooks.json; run: pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks'
+        return $false
+    }
+    $spec = $hooks['antigravity-speedup']
+    if (-not ($spec -is [hashtable]) -or -not $spec['enabled']) {
+        Write-Host '[HOOK-CONFIG-MISSING] antigravity-speedup is disabled in .gemini/config/hooks.json'
+        return $false
+    }
+    $sessionStart = @($spec['SessionStart'])
+    $sessionCmd = if ($sessionStart.Count -gt 0 -and $sessionStart[0] -is [hashtable]) { [string]$sessionStart[0]['command'] } else { '' }
+    if (-not $sessionCmd -or [IO.Path]::GetFullPath($sessionCmd) -ne $expectedExe) {
+        Write-Host "[HOOK-CONFIG-MISSING] Expected command '$expectedExe' in .gemini/config/hooks.json; run: pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks"
+        return $false
+    }
+    Write-Host '[OK] Antigravity hook'
+    $true
+}
+
 function Get-Hash {
     param([string]$Path)
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
@@ -305,6 +344,7 @@ if ($Mode -eq 'Check') {
         }
     }
     if (-not (Test-PermissionRules)) { $success = $false }
+    if (-not (Test-AntigravityHooks)) { $success = $false }
     if (-not (Test-GitHook)) { $success = $false }
 
     if (-not $success) {
