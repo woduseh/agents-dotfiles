@@ -37,7 +37,7 @@ pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) built without `.pdb` files or `cmd.exe` quoting loss |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | Sync engine (`Check` / `Export` / `Install`), managed file map, retired skill/path cleanup lists, and rule checks |
 | [scripts/agent-doctor.ps1](scripts/agent-doctor.ps1) · [repo-run.ps1](scripts/repo-run.ps1) | Environment readiness reporter and exact `.node-version`/`.nvmrc` Node command runner |
-| [playbooks/uimori-loop.md](playbooks/uimori-loop.md) · [evals/](evals/) | Lightweight Uimori wave workflow and manual routing/instruction regression seeds |
+| [evals/](evals/) | Manual routing and instruction regression seeds |
 
 ## Design Principles
 
@@ -86,8 +86,9 @@ All test scripts clean up temporary `work/` fixtures automatically on pass (pass
 pwsh -NoProfile -File ./scripts/lint-skills.ps1
 bash ./scripts/lint-skills.sh
 
-# PowerShell/Bash lint parity, sync/backup/junction safety, and tool tests
+# PowerShell/Bash lint parity, repository invariants, sync/backup/junction safety, and tool tests
 pwsh -NoProfile -File ./scripts/test-lint-skills.ps1
+pwsh -NoProfile -File ./scripts/test-repo-invariants.ps1
 pwsh -NoProfile -File ./scripts/test-sync.ps1
 pwsh -NoProfile -File ./scripts/test-agent-tools.ps1
 

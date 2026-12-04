@@ -10,7 +10,8 @@
 ## 검증 기준
 
 - 스킬·시드 정적 검사 및 OS 간 동등성: `pwsh -NoProfile -File ./scripts/lint-skills.ps1` 및 `pwsh -NoProfile -File ./scripts/test-lint-skills.ps1`
+- 저장소 정합성(`manifest.psd1`·`scripts/bin`·심·훅·문서 링크): `pwsh -NoProfile -File ./scripts/test-repo-invariants.ps1`
 - 동기화·백업·링크 보호: `pwsh -NoProfile -File ./scripts/test-sync.ps1` (`sync.ps1` 또는 `manifest.psd1` 변경 시)
-- 도구·Node 러너: `pwsh -NoProfile -File ./scripts/test-agent-tools.ps1` (`agent-doctor.ps1`, `repo-run.ps1`, `agent-tools-common.ps1` 변경 시)
+- 도구·Node 러너(로컬 전용 — `fnm` 고정 Node 필요): `pwsh -NoProfile -File ./scripts/test-agent-tools.ps1` (`agent-doctor.ps1`, `repo-run.ps1`, `agent-tools-common.ps1` 변경 시)
 - 네이티브 심 빌드 및 Antigravity 훅 단위 검증: `pwsh -NoProfile -File ./scripts/build-shims.ps1 -OutDir ./work/ci-shims` 및 `AGY_HOOK_EXE=./work/ci-shims/agy-hook.exe python ./scripts/test-agy-hook.py` (`scripts/shims/*` 또는 `config/antigravity/hooks.json` 변경 시)
 - 로컬 홈 반영 후 드리프트 확인: `pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Check`
