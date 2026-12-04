@@ -37,7 +37,7 @@ pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | `.pdb` 없이 `cmd.exe` 메타문자 깨짐과 `#< CLIXML` 출력을 없애는 순수 Rust 표준 라이브러리 소스(`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | 동기화 엔진(`Check` / `Export` / `Install`), 설치 매핑, 퇴역 Skill·경로 정리 목록, 권한·훅 점검 |
 | [scripts/agent-doctor.ps1](scripts/agent-doctor.ps1) · [repo-run.ps1](scripts/repo-run.ps1) | 도구·환경 준비 상태 점검기 및 `.node-version`/`.nvmrc` 고정 Node 실행기 |
-| [playbooks/uimori-loop.md](playbooks/uimori-loop.md) · [evals/](evals/) | Uimori 경량 Wave 운영 방식 및 수동 라우팅·지침 회귀 평가 시드 |
+| [evals/](evals/) | 수동 라우팅·지침 회귀 평가 시드 |
 
 ## 설계 원칙
 
@@ -86,8 +86,9 @@ pwsh -NoProfile -File ./scripts/repo-run.ps1 C:\src\my-project npm run check
 pwsh -NoProfile -File ./scripts/lint-skills.ps1
 bash ./scripts/lint-skills.sh
 
-# PowerShell/Bash 린트 동등성, 동기화·백업·링크 안전성, 도구 검증
+# PowerShell/Bash 린트 동등성, 저장소 정합성, 동기화·백업·링크 안전성, 도구 검증
 pwsh -NoProfile -File ./scripts/test-lint-skills.ps1
+pwsh -NoProfile -File ./scripts/test-repo-invariants.ps1
 pwsh -NoProfile -File ./scripts/test-sync.ps1
 pwsh -NoProfile -File ./scripts/test-agent-tools.ps1
 

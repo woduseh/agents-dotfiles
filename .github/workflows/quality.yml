@@ -25,6 +25,8 @@ jobs:
         run: pwsh -NoProfile -File ./scripts/lint-skills.ps1
       - name: Verify PowerShell and Bash lint parity
         run: pwsh -NoProfile -File ./scripts/test-lint-skills.ps1
+      - name: Verify repository invariants
+        run: pwsh -NoProfile -File ./scripts/test-repo-invariants.ps1
       - name: Verify sync, backup, and link safety
         run: pwsh -NoProfile -File ./scripts/test-sync.ps1
       - name: Build native Rust shims and hook
