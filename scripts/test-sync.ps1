@@ -78,8 +78,17 @@ foreach ($skill in $manifest.RemovedSkills) {
         Write-Fixture (Join-Path $fixtureRepo "skills/$skill/SKILL.md") "archived $skill"
     }
 }
+function Test-IsRetiredFilePath {
+    param([string]$RelativePath)
+    [IO.Path]::HasExtension($RelativePath)
+}
+
 foreach ($path in $manifest.RemovedPaths) {
-    Write-Fixture (Join-Path $fixtureHome "$path/old.md") "retired $path"
+    if (Test-IsRetiredFilePath $path) {
+        Write-Fixture (Join-Path $fixtureHome $path) "retired $path"
+    } else {
+        Write-Fixture (Join-Path $fixtureHome "$path/old.md") "retired $path"
+    }
 }
 Write-Settings $fixtureHome
 
@@ -101,7 +110,12 @@ foreach ($root in $manifest.SkillInstallRoots) {
 }
 foreach ($path in $manifest.RemovedPaths) {
     Assert-True (-not (Test-Path (Join-Path $fixtureHome $path))) "Path remains: $path"
-    Assert-True ((Get-Content -Raw (Join-Path $backup[0].FullName "$path/old.md")) -eq "retired $path") 'Backup lost a retired path'
+    $backupCheckPath = if (Test-IsRetiredFilePath $path) {
+        Join-Path $backup[0].FullName $path
+    } else {
+        Join-Path $backup[0].FullName "$path/old.md"
+    }
+    Assert-True ((Get-Content -Raw $backupCheckPath) -eq "retired $path") 'Backup lost a retired path'
 }
 Invoke-Sync Check
 Invoke-Sync Install -Apply $true

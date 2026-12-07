@@ -135,8 +135,10 @@ class TestAgyHookBinary(unittest.TestCase):
         steps = resp.get("injectSteps", [])
         self.assertEqual(len(steps), 1)
         msg = steps[0]["systemMessage"]["systemMessage"]
-        self.assertIn("rg/fd/sqlite3", msg)
+        self.assertIn("rg/fd/sqlite3/python3(3.15)", msg)
         self.assertIn("ps-run", msg)
+        for retired in ("fast-search", "fast-find", "repo-map"):
+            self.assertNotIn(retired, msg)
 
     def test_fast_commands_allow_without_overwrite(self) -> None:
         lint_script = REPO_ROOT / "scripts" / "lint-skills.ps1"
@@ -180,10 +182,10 @@ class TestAgyHookBinary(unittest.TestCase):
 
     def test_run_command_rewrites_and_shallow_overwrite(self) -> None:
         cases = [
-            ("es.exe *.py", "fast-find -e py"),
+            ("es.exe *.py", "fd -e py"),
             ("es.exe test_*.py", "fd -g -- 'test_*.py'"),
-            ("es foo", "fast-find foo"),
-            ("es.exe -n 10 *.py", "fast-find -n 10 -e py"),
+            ("es foo", "fd -- foo"),
+            ("es.exe -n 10 *.py", "fd --max-results 10 -e py"),
             ("Get-ChildItem -Path src -Recurse -Filter *.py", "fd -g -- '*.py' src"),
             ("gci -r -Directory tests", "fd -t d . tests"),
             ("Select-String -Path src -Pattern db_query", "rg -n -H -i -- db_query src"),
@@ -708,8 +710,8 @@ class TestTier5HookRegressions(unittest.TestCase):
                 self.assertIn(f"{single}:2:foo bar", exec_rg.stdout)
 
         for es_cmd, expected in (
-            (r"C:\Tools\es.exe *.py", "fast-find -e py"),
-            (r'"C:\Program Files\Everything\es.exe" foo', "fast-find foo"),
+            (r"C:\Tools\es.exe *.py", "fd -e py"),
+            (r'"C:\Program Files\Everything\es.exe" foo', "fd -- foo"),
             (r".\es -n 5 test_*.py", "fd --max-results 5 -g -- 'test_*.py'"),
         ):
             rc_e, resp_e, _ = run_hook({

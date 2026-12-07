@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 
 $rustc = Get-Command rustc -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $rustc) {
-    throw 'rustc not found on PATH. Install Rust or rely on the .cmd wrappers synced by sync.ps1.'
+    throw 'rustc not found on PATH. Install Rust via rustup to build native .exe shims.'
 }
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -88,7 +88,7 @@ try {
     Install-Binary $py3ShimExe (Join-Path $resolvedOut 'python3.exe')
     Install-Binary $agyHookExe (Join-Path $resolvedOut 'agy-hook.exe')
 
-    $pyTools = @('fast-search', 'fast-find', 'repo-map', 'wt-init', 'gh-ship', 'uimori-oracle-sql')
+    $pyTools = @('wt-init', 'gh-ship', 'uimori-oracle-sql')
     foreach ($tool in $pyTools) {
         Install-Binary $pyShimExe (Join-Path $resolvedOut "$tool.exe")
     }

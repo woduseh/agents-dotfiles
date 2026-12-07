@@ -21,59 +21,9 @@
             Repository = 'config/antigravity/GEMINI.md'
         }
         @{
-            Name       = 'Agent doctor CLI'
-            Home       = 'bin/agent-doctor.ps1'
-            Repository = 'scripts/agent-doctor.ps1'
-        }
-        @{
-            Name       = 'Project Node runner CLI'
-            Home       = 'bin/repo-run.ps1'
-            Repository = 'scripts/repo-run.ps1'
-        }
-        @{
-            Name       = 'Shared agent CLI helpers'
-            Home       = 'bin/agent-tools-common.ps1'
-            Repository = 'scripts/agent-tools-common.ps1'
-        }
-        @{
-            Name       = 'fast-search CLI script'
-            Home       = 'bin/fast-search.py'
-            Repository = 'scripts/bin/fast-search.py'
-        }
-        @{
-            Name       = 'fast-search cmd wrapper'
-            Home       = 'bin/fast-search.cmd'
-            Repository = 'scripts/bin/fast-search.cmd'
-        }
-        @{
-            Name       = 'fast-find CLI script'
-            Home       = 'bin/fast-find.py'
-            Repository = 'scripts/bin/fast-find.py'
-        }
-        @{
-            Name       = 'fast-find cmd wrapper'
-            Home       = 'bin/fast-find.cmd'
-            Repository = 'scripts/bin/fast-find.cmd'
-        }
-        @{
-            Name       = 'repo-map CLI script'
-            Home       = 'bin/repo-map.py'
-            Repository = 'scripts/bin/repo-map.py'
-        }
-        @{
-            Name       = 'repo-map cmd wrapper'
-            Home       = 'bin/repo-map.cmd'
-            Repository = 'scripts/bin/repo-map.cmd'
-        }
-        @{
             Name       = 'wt-init CLI script'
             Home       = 'bin/wt-init.py'
             Repository = 'scripts/bin/wt-init.py'
-        }
-        @{
-            Name       = 'wt-init cmd wrapper'
-            Home       = 'bin/wt-init.cmd'
-            Repository = 'scripts/bin/wt-init.cmd'
         }
         @{
             Name       = 'gh-ship CLI script'
@@ -81,39 +31,9 @@
             Repository = 'scripts/bin/gh-ship.py'
         }
         @{
-            Name       = 'gh-ship cmd wrapper'
-            Home       = 'bin/gh-ship.cmd'
-            Repository = 'scripts/bin/gh-ship.cmd'
-        }
-        @{
             Name       = 'uimori-oracle-sql CLI script'
             Home       = 'bin/uimori-oracle-sql.py'
             Repository = 'scripts/bin/uimori-oracle-sql.py'
-        }
-        @{
-            Name       = 'uimori-oracle-sql cmd wrapper'
-            Home       = 'bin/uimori-oracle-sql.cmd'
-            Repository = 'scripts/bin/uimori-oracle-sql.cmd'
-        }
-        @{
-            Name       = 'ps-run CLI script'
-            Home       = 'bin/ps-run.py'
-            Repository = 'scripts/bin/ps-run.py'
-        }
-        @{
-            Name       = 'ps-run cmd wrapper'
-            Home       = 'bin/ps-run.cmd'
-            Repository = 'scripts/bin/ps-run.cmd'
-        }
-        @{
-            Name       = 'agy-fast PS1 implementation'
-            Home       = 'bin/agy-fast-impl.ps1'
-            Repository = 'scripts/bin/agy-fast-impl.ps1'
-        }
-        @{
-            Name       = 'agy-fast cmd wrapper'
-            Home       = 'bin/agy-fast.cmd'
-            Repository = 'scripts/bin/agy-fast.cmd'
         }
     )
 
@@ -147,6 +67,25 @@
 
     RemovedPaths = @(
         '.claude/guides'
+        'bin/agent-doctor.ps1'
+        'bin/repo-run.ps1'
+        'bin/agent-tools-common.ps1'
+        'bin/fast-search.py'
+        'bin/fast-search.cmd'
+        'bin/fast-search.exe'
+        'bin/fast-find.py'
+        'bin/fast-find.cmd'
+        'bin/fast-find.exe'
+        'bin/repo-map.py'
+        'bin/repo-map.cmd'
+        'bin/repo-map.exe'
+        'bin/agy-fast-impl.ps1'
+        'bin/agy-fast.cmd'
+        'bin/ps-run.py'
+        'bin/ps-run.cmd'
+        'bin/wt-init.cmd'
+        'bin/gh-ship.cmd'
+        'bin/uimori-oracle-sql.cmd'
     )
 
     AntigravityHooks      = '.gemini/config/hooks.json'

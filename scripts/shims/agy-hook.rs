@@ -947,7 +947,7 @@ fn try_rewrite_es(cmd: &str) -> Option<String> {
         return None;
     }
     if toks.len() == 1 {
-        return Some("fast-find".to_string());
+        return Some("fd".to_string());
     }
 
     let mut limit_val: Option<String> = None;
@@ -985,9 +985,9 @@ fn try_rewrite_es(cmd: &str) -> Option<String> {
 
     let term = match terms.pop() {
         None => {
-            let mut parts = vec!["fast-find".to_string()];
+            let mut parts = vec!["fd".to_string()];
             if let Some(lim) = limit_val {
-                parts.push(format!("-n {}", lim));
+                parts.push(format!("--max-results {}", lim));
             }
             if let Some(p) = path_val {
                 parts.push(".".to_string());
@@ -1004,9 +1004,9 @@ fn try_rewrite_es(cmd: &str) -> Option<String> {
 
     if let Some(ext) = term.strip_prefix("*.") {
         if !ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphanumeric()) {
-            let mut parts = vec!["fast-find".to_string()];
+            let mut parts = vec!["fd".to_string()];
             if let Some(lim) = limit_val {
-                parts.push(format!("-n {}", lim));
+                parts.push(format!("--max-results {}", lim));
             }
             parts.push(format!("-e {}", ext.to_ascii_lowercase()));
             if let Some(p) = path_val {
@@ -1048,10 +1048,11 @@ fn try_rewrite_es(cmd: &str) -> Option<String> {
         return Some(parts.join(" "));
     }
 
-    let mut parts = vec!["fast-find".to_string()];
+    let mut parts = vec!["fd".to_string()];
     if let Some(lim) = limit_val {
-        parts.push(format!("-n {}", lim));
+        parts.push(format!("--max-results {}", lim));
     }
+    parts.push("--".to_string());
     parts.push(quote_cli_arg(&term));
     if let Some(p) = path_val {
         parts.push(quote_cli_arg(&p));
@@ -2232,7 +2233,7 @@ fn dispatch(input: &str) -> String {
                 JsonVal::Object(vec![(
                     "systemMessage".to_string(),
                     JsonVal::String(
-                        "[Runtime] rg/fd/sqlite3/fast-search/fast-find/repo-map/python3(3.15) active on PATH. run_command uses PS 5.1 (use ps-run for &&/||/UTF-8/PS7)."
+                        "[Runtime] rg/fd/sqlite3/python3(3.15) active on PATH. run_command uses PS 5.1 (use ps-run for &&/||/UTF-8/PS7)."
                             .to_string(),
                     ),
                 )]),
