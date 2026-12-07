@@ -6,12 +6,12 @@ Single source of truth for personal AI coding-agent instructions, shared skills,
 
 - **Multi-agent instructions**: Tailored global defaults for Antigravity ([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code ([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), and Codex ([AGENTS.md](config/codex/AGENTS.md)).
 - **High-signal shared skills**: Three focused skills installed once and synced to `.agents/skills`, `.claude/skills`, and `.gemini/config/skills`.
-- **Portable `~/bin` toolkit & native shims**: Fast UTF-8 search, worktree bootstrap, race-free PR shipping, pinned Node execution, and zero-dependency Rust `.exe` shims (including the Antigravity runtime hook).
+- **Portable `~/bin` toolkit & native shims**: Worktree bootstrap (`wt-init`), race-free PR shipping (`gh-ship`), read-only Oracle DB inspection (`uimori-oracle-sql`), and zero-dependency Rust `.exe` shims (`ps-run`, `python3`, `agy-hook`).
 - **Backup-first sync & CI gate**: Preview-by-default sync (`sync.ps1`) with automatic backups, link-safe cleanup, cross-OS lint parity, and automated GitHub Actions verification ([quality.yml](.github/workflows/quality.yml)).
 
 ## Quick Start (Windows)
 
-**Requirements**: PowerShell 7 (`pwsh`), Git, Python 3.15+ (plus `fnm`, `uv`, `jq` for project tooling, and optional `rustc` for native `.exe` shims and the Antigravity hook).
+**Requirements**: PowerShell 7 (`pwsh`), Git, Python 3.15+, and `rustc` (for native `.exe` shims and the Antigravity hook).
 
 ```powershell
 # 1. Connect the pre-commit skill lint hook (once per clone)
@@ -21,7 +21,7 @@ git config core.hooksPath hooks
 pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Check
 pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Install -Apply
 
-# 3. Compile 9 native .exe shims (including agy-hook.exe) and wire ~/.gemini/config/hooks.json
+# 3. Compile 6 native .exe shims (including agy-hook.exe) and wire ~/.gemini/config/hooks.json
 pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 ```
 
@@ -33,10 +33,9 @@ pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code global instructions and read-only high-stakes second-opinion subagent |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex (GPT-6.2 Astra) global instructions |
 | [skills/](skills/) | Shared skills: [`pre-compact`](skills/pre-compact/SKILL.md) (session continuity check), [`writing-for-readers`](skills/writing-for-readers/SKILL.md) (two-layer PR/release notes), [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release/deploy for Uifumi, Uibeni, Uimori) |
-| [scripts/bin/](scripts/bin/) | Synced `~/bin` CLI helpers + portable `.cmd` wrappers: `fast-search`, `fast-find`, `repo-map`, `wt-init`, `gh-ship`, `uimori-oracle-sql`, `ps-run`, `agy-fast` |
+| [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers launched via native `.exe` shims: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) built without `.pdb` files or `cmd.exe` quoting loss |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | Sync engine (`Check` / `Export` / `Install`), managed file map, retired skill/path cleanup lists, and rule checks |
-| [scripts/agent-doctor.ps1](scripts/agent-doctor.ps1) · [repo-run.ps1](scripts/repo-run.ps1) | Environment readiness reporter and exact `.node-version`/`.nvmrc` Node command runner |
 | [evals/](evals/) | Manual routing and instruction regression seeds |
 
 ## Design Principles
@@ -67,16 +66,6 @@ pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Export -Apply
 pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Install -Apply
 ```
 
-### Environment Diagnostics & Pinned Node Runner
-
-```powershell
-# Inspect PATH tools, shims, and project Node readiness (read-only; add -Json for machine output)
-pwsh -NoProfile -File ./scripts/agent-doctor.ps1 -ProjectPath C:\src\my-project
-
-# Run a command strictly under the project's pinned .node-version / .nvmrc via fnm
-pwsh -NoProfile -File ./scripts/repo-run.ps1 C:\src\my-project npm run check
-```
-
 ## Verification
 
 All test scripts clean up temporary `work/` fixtures automatically on pass (pass `-KeepFixtures` to retain them for inspection).
@@ -86,11 +75,10 @@ All test scripts clean up temporary `work/` fixtures automatically on pass (pass
 pwsh -NoProfile -File ./scripts/lint-skills.ps1
 bash ./scripts/lint-skills.sh
 
-# PowerShell/Bash lint parity, repository invariants, sync/backup/junction safety, and tool tests
+# PowerShell/Bash lint parity, repository invariants, and sync/backup/junction safety
 pwsh -NoProfile -File ./scripts/test-lint-skills.ps1
 pwsh -NoProfile -File ./scripts/test-repo-invariants.ps1
 pwsh -NoProfile -File ./scripts/test-sync.ps1
-pwsh -NoProfile -File ./scripts/test-agent-tools.ps1
 
 # Native Rust shim build and Antigravity hook unit suite
 pwsh -NoProfile -File ./scripts/build-shims.ps1 -OutDir ./work/ci-shims

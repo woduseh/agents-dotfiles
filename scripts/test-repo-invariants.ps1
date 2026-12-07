@@ -56,12 +56,9 @@ if (Test-Path -LiteralPath $binDir -PathType Container) {
     $pyStems = [Collections.Generic.List[string]]::new()
     foreach ($file in $binFiles) {
         if ($file.Extension -eq '.py') {
-            $stem = [IO.Path]::GetFileNameWithoutExtension($file.Name)
-            $pyStems.Add($stem)
-            $cmdPath = Join-Path $binDir "$stem.cmd"
-            if (-not (Test-Path -LiteralPath $cmdPath -PathType Leaf)) {
-                Add-Problem "scripts/bin/$($file.Name): missing fallback wrapper scripts/bin/$stem.cmd. Add the .cmd wrapper and list it in manifest.psd1."
-            }
+            $pyStems.Add([IO.Path]::GetFileNameWithoutExtension($file.Name))
+        } elseif ($file.Extension -eq '.cmd') {
+            Add-Problem "scripts/bin/$($file.Name): retired .cmd wrapper found. Build native .exe shims via scripts/build-shims.ps1 instead."
         }
     }
 
@@ -89,8 +86,8 @@ if (Test-Path -LiteralPath $binDir -PathType Container) {
             }
         }
     }
-    if ($pyStems -contains 'ps-run' -and -not (Test-Path -LiteralPath (Join-Path $resolvedRoot 'scripts/shims/ps-run.rs') -PathType Leaf)) {
-        Add-Problem 'scripts/bin/ps-run.py: missing dedicated native shim scripts/shims/ps-run.rs.'
+    if (-not (Test-Path -LiteralPath (Join-Path $resolvedRoot 'scripts/shims/ps-run.rs') -PathType Leaf)) {
+        Add-Problem 'scripts/shims/ps-run.rs: missing dedicated native shim for ps-run.'
     }
 }
 
