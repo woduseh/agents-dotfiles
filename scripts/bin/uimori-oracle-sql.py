@@ -16,7 +16,26 @@ from pathlib import Path
 DEFAULT_REPO = Path.home() / "ai-workspace" / "uimori"
 DEFAULT_CONFIG = ".local/oracle-release.json"
 READ_ONLY_START = re.compile(r"^(?:SELECT|WITH|EXPLAIN|PRAGMA)\b", re.IGNORECASE)
-PRAGMA_MUTATION = re.compile(r"^PRAGMA\s+[A-Za-z0-9_.]+\s*(?:=|\()", re.IGNORECASE)
+PRAGMA_ASSIGN = re.compile(r"^PRAGMA\s+(?:[A-Za-z0-9_]+\.)?[A-Za-z0-9_]+\s*=", re.IGNORECASE)
+PRAGMA_CALL = re.compile(r"^PRAGMA\s+(?:[A-Za-z0-9_]+\.)?([A-Za-z0-9_]+)\s*\(", re.IGNORECASE)
+READ_ONLY_PRAGMA_FUNCS = frozenset({
+    "table_info",
+    "table_xinfo",
+    "table_list",
+    "index_list",
+    "index_info",
+    "index_xinfo",
+    "foreign_key_list",
+    "database_list",
+    "collation_list",
+    "function_list",
+    "module_list",
+    "pragma_list",
+    "compile_options",
+    "integrity_check",
+    "quick_check",
+    "foreign_key_check",
+})
 
 
 def _configure_stdio() -> None:
@@ -105,8 +124,13 @@ def _split_sql_statements(sql: str) -> list[str]:
 
 def _assert_read_only(sql: str) -> None:
     cleaned = _strip_leading_sql_comments(sql)
-    if not cleaned or not READ_ONLY_START.match(cleaned) or PRAGMA_MUTATION.match(cleaned):
+    if not cleaned or not READ_ONLY_START.match(cleaned) or PRAGMA_ASSIGN.match(cleaned):
         raise SystemExit("uimori-oracle-sql: only read-only SELECT/WITH/EXPLAIN/read-PRAGMA queries are allowed.")
+    call_match = PRAGMA_CALL.match(cleaned)
+    if call_match and call_match.group(1).lower() not in READ_ONLY_PRAGMA_FUNCS:
+        raise SystemExit(
+            f"uimori-oracle-sql: PRAGMA {call_match.group(1)}(...) is not on the read-only allowlist."
+        )
 
 
 def _parse_read_only_statements(sql: str) -> list[str]:
@@ -318,16 +342,72 @@ try {{
     process.stdout.write(JSON.stringify(output, null, 2) + '\\n');
   }} else {{
     const statements = JSON.parse(Buffer.from('{payload_b64}', 'base64').toString('utf8'));
+    const formatSqlErrorHint = (statement, err) => {{
+      const msg = String(err && err.message ? err.message : err);
+      const lines = [`uimori-oracle-sql: SQL error: ${{msg}}`];
+      const noTable = /no such table:\\s*([^\\s;]+)/i.exec(msg);
+      if (noTable) {{
+        const missing = noTable[1].replace(/^["'`\\[]|["'`\\]]$/g, '');
+        const allTables = db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+          .all()
+          .map((r) => String(r.name));
+        const lower = missing.toLowerCase();
+        const similar = allTables.filter((t) => t.toLowerCase().includes(lower) || lower.includes(t.toLowerCase()));
+        if (['contents', 'content', 'resources', 'resource', 'bots', 'bot', 'themes', 'presets'].includes(lower)) {{
+          lines.push('Hint: bots/personas/modules/themes/presets live in table `versions` (columns: kind, subkind, id, revision, title, body, summary_json).');
+        }}
+        if (similar.length) {{
+          lines.push(`Similar tables: ${{similar.slice(0, 12).join(', ')}}`);
+        }} else {{
+          lines.push(`Use \\`uimori-oracle-sql --schema\\` (${{allTables.length}} tables; core: versions, chats, sources, runs, jobs, attempts, events, provider_batches, illustration_jobs, helper_tasks, image_blobs).`);
+        }}
+      }}
+      const noCol = /no such column:\\s*([^\\s;]+)/i.exec(msg);
+      if (noCol) {{
+        const referenced = new Set();
+        for (const m of statement.matchAll(/\\b(?:FROM|JOIN)\\s+["'`\\[]?([A-Za-z_][A-Za-z0-9_]*)["'`\\]]?/gi)) {{
+          referenced.add(m[1]);
+        }}
+        const allTables = new Map(
+          db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+            .all()
+            .map((r) => [String(r.name).toLowerCase(), String(r.name)])
+        );
+        for (const ref of referenced) {{
+          const actual = allTables.get(ref.toLowerCase());
+          if (!actual) continue;
+          const quoted = actual.replaceAll('"', '""');
+          const cols = db.prepare(`PRAGMA table_info("${{quoted}}")`).all().map((c) => c.name);
+          lines.push(`Columns of ${{actual}}: ${{cols.join(', ')}}`);
+        }}
+      }}
+      return lines.join('\\n') + '\\n';
+    }};
+    const runStatement = (statement) => {{
+      try {{
+        return db.prepare(statement).all();
+      }} catch (err) {{
+        process.stderr.write(formatSqlErrorHint(statement, err));
+        process.exitCode = 1;
+        return null;
+      }}
+    }};
     if (statements.length === 1) {{
-      const rows = db.prepare(statements[0]).all();
-      process.stdout.write(JSON.stringify(rows, null, 2) + '\\n');
+      const rows = runStatement(statements[0]);
+      if (rows !== null) process.stdout.write(JSON.stringify(rows, null, 2) + '\\n');
     }} else {{
-      const results = statements.map((statement, index) => ({{
-        index,
-        statement,
-        rows: db.prepare(statement).all(),
-      }}));
-      process.stdout.write(JSON.stringify(results, null, 2) + '\\n');
+      const results = [];
+      for (let index = 0; index < statements.length; index++) {{
+        const statement = statements[index];
+        const rows = runStatement(statement);
+        if (rows === null) break;
+        results.push({{ index, statement, rows }});
+      }}
+      if (process.exitCode !== 1) {{
+        process.stdout.write(JSON.stringify(results, null, 2) + '\\n');
+      }}
     }}
   }}
 }} finally {{

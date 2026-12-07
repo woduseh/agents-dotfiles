@@ -893,6 +893,58 @@ class TestTier5HookRegressions(unittest.TestCase):
         finally:
             cleanup_hook_state(conv_id)
 
+    def test_ps_run_here_string_heredoc_and_rg_unexpanded_glob_guards(self) -> None:
+        ps_run_bad = "@'\npython3 - <<'PY'\nprint(1)\nPY\n'@ | ps-run --stdin"
+        rc1, resp1, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "hr1", "name": "run_command", "args": {"CommandLine": ps_run_bad}},
+        })
+        self.assertEqual(rc1, 0)
+        self.assertEqual(resp1["decision"], "deny")
+        self.assertIn("heredoc", resp1["reason"].lower())
+
+        ps_run_quoted = "@'\n$note = \"literal <<EOF\"\nWrite-Output $note\n'@ | ps-run --stdin"
+        rc2, resp2, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "hr2", "name": "run_command", "args": {"CommandLine": ps_run_quoted}},
+        })
+        self.assertEqual(rc2, 0)
+        self.assertEqual(resp2, {"decision": "allow"})
+
+        py_data_here = "@'\nscript = 'cat <<EOF'\nprint(script)\n'@ | python3 -"
+        rc3, resp3, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "hr3", "name": "run_command", "args": {"CommandLine": py_data_here}},
+        })
+        self.assertEqual(rc3, 0)
+        self.assertEqual(resp3["decision"], "allow")
+
+        for bad_rg in (
+            'rg -n "service_tier" tests/pricing*',
+            'rg -e "foo.*bar" server/foo*.ts',
+            'rg -- "a*b" tests/model-pricing*.test.ts',
+        ):
+            rc_b, resp_b, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "rg_b", "name": "run_command", "args": {"CommandLine": bad_rg}},
+            })
+            self.assertEqual(rc_b, 0)
+            self.assertEqual(resp_b["decision"], "deny", f"Expected deny for: {bad_rg}")
+            self.assertIn("os error 123", resp_b["reason"])
+
+        for ok_rg in (
+            'rg -n "foo.*bar" tests/',
+            'rg -n -g "pricing*" "service_tier" tests/',
+            'rg --glob="*.ts" "a?b*" server/',
+            'rg -e "a*b" -g "*.tsx" web/',
+        ):
+            rc_o, resp_o, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "rg_o", "name": "run_command", "args": {"CommandLine": ok_rg}},
+            })
+            self.assertEqual(rc_o, 0)
+            self.assertEqual(resp_o, {"decision": "allow"}, f"Unexpected deny/rewrite for: {ok_rg}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -690,7 +690,14 @@ fn has_unquoted_heredoc(cmd: &str) -> bool {
             continue;
         }
         if let Some((q, body_start)) = try_here_string_open(bytes, i) {
-            i = consume_here_string(bytes, body_start, q);
+            let end = consume_here_string(bytes, body_start, q);
+            let body_end = end.saturating_sub(2);
+            if body_end > body_start && is_piped_to_ps_run(cmd, end) {
+                if has_unquoted_heredoc(&cmd[body_start..body_end]) {
+                    return true;
+                }
+            }
+            i = end;
             continue;
         }
         if is_ps_comment_start(bytes, i) {
@@ -751,6 +758,121 @@ fn has_unquoted_heredoc(cmd: &str) -> bool {
         }
     }
     false
+}
+
+fn is_piped_to_ps_run(cmd: &str, after_here_string: usize) -> bool {
+    let rest = cmd.get(after_here_string..).unwrap_or("").trim_start();
+    let Some(after_pipe) = rest.strip_prefix('|') else {
+        return false;
+    };
+    if after_pipe.starts_with('|') {
+        return false;
+    }
+    let (head, _) = split_head_and_tail(after_pipe);
+    matches!(head_basename_lower(head).as_str(), "ps-run" | "ps-run.exe")
+}
+
+fn rg_flag_takes_value(flag: &str) -> bool {
+    matches!(
+        flag,
+        "-A" | "-B"
+            | "-C"
+            | "-E"
+            | "-f"
+            | "-g"
+            | "-j"
+            | "-m"
+            | "-M"
+            | "-r"
+            | "-t"
+            | "-T"
+            | "-e"
+            | "--after-context"
+            | "--before-context"
+            | "--context"
+            | "--encoding"
+            | "--file"
+            | "--glob"
+            | "--iglob"
+            | "--threads"
+            | "--max-count"
+            | "--max-columns"
+            | "--max-depth"
+            | "--max-filesize"
+            | "--replace"
+            | "--type"
+            | "--type-not"
+            | "--type-add"
+            | "--type-clear"
+            | "--regexp"
+            | "--color"
+            | "--colors"
+            | "--context-separator"
+            | "--field-context-separator"
+            | "--field-match-separator"
+            | "--hostname-bin"
+            | "--path-separator"
+            | "--pre"
+            | "--pre-glob"
+            | "--sort"
+            | "--sortr"
+            | "--engine"
+    )
+}
+
+fn find_rg_unexpanded_glob_path(cmd: &str) -> Option<String> {
+    let toks = parse_simple_tokens(cmd)?;
+    if toks.len() < 2 {
+        return None;
+    }
+    let head = head_basename_lower(&toks[0]);
+    if head != "rg" && head != "rg.exe" {
+        return None;
+    }
+    let mut has_explicit_pattern = false;
+    let mut after_double_dash = false;
+    let mut positionals: Vec<&str> = Vec::new();
+    let mut i = 1usize;
+    while i < toks.len() {
+        let t = toks[i].as_str();
+        if after_double_dash {
+            positionals.push(t);
+            i += 1;
+            continue;
+        }
+        if t == "--" {
+            after_double_dash = true;
+            i += 1;
+            continue;
+        }
+        if t == "-e" || t == "--regexp" || t == "-f" || t == "--file" {
+            has_explicit_pattern = true;
+            i += 2;
+            continue;
+        }
+        if t.starts_with("--regexp=") || t.starts_with("--file=") {
+            has_explicit_pattern = true;
+            i += 1;
+            continue;
+        }
+        if t.starts_with('-') && t.len() > 1 {
+            if !t.contains('=') && rg_flag_takes_value(t) {
+                i += 2;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+        positionals.push(t);
+        i += 1;
+    }
+    let path_start = if has_explicit_pattern { 0 } else { 1 };
+    for &p in positionals.iter().skip(path_start) {
+        if p.contains('*') || p.contains('?') {
+            return Some(p.to_string());
+        }
+    }
+    None
 }
 
 fn has_unquoted_and_or(cmd: &str) -> bool {
@@ -1544,6 +1666,13 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
         return deny_resp(
             "PowerShell 5.1 does not support bash heredocs (<<EOF). Use PowerShell @'...'@ piped to python/node, or ps-run --stdin.",
         );
+    }
+
+    if let Some(glob_path) = find_rg_unexpanded_glob_path(raw_cmd) {
+        return deny_resp(&format!(
+            "PowerShell does not expand wildcards in rg path argument '{}' (causes os error 123). Use -g '<glob>' with a directory path instead, e.g. rg -g 'pricing*' <pattern> tests/.",
+            glob_path
+        ));
     }
 
     let mut cur = raw_cmd.to_string();

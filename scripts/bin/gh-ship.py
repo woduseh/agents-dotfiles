@@ -76,7 +76,27 @@ def _run_rebase_verification(wt: Path, verify_cmd: str) -> None:
             _run([npm_cmd, "run", name], cwd=wt)
 
 
-def _watch_checks(pr_number: int, cwd: Path, timeout_sec: int = 900) -> list[dict[str, str]]:
+def _pr_merge_state(pr_number: int, cwd: Path) -> str:
+    proc = _run(
+        ["gh", "pr", "view", str(pr_number), "--json", "mergeStateStatus", "--jq", ".mergeStateStatus"],
+        cwd=cwd,
+        capture=True,
+        check=False,
+    )
+    return proc.stdout.strip().upper() if proc.returncode == 0 else ""
+
+
+def _repo_auto_merge_allowed(cwd: Path) -> bool:
+    proc = _run(
+        ["gh", "repo", "view", "--json", "autoMergeAllowed", "--jq", ".autoMergeAllowed"],
+        cwd=cwd,
+        capture=True,
+        check=False,
+    )
+    return proc.returncode == 0 and proc.stdout.strip().lower() == "true"
+
+
+def _watch_checks(pr_number: int, cwd: Path, timeout_sec: int = 900) -> tuple[list[dict[str, str]], bool]:
     start = time.monotonic()
     last_sig = ""
     registered_at: float | None = None
@@ -134,10 +154,24 @@ def _watch_checks(pr_number: int, cwd: Path, timeout_sec: int = 900) -> list[dic
 
         if not pending and passed:
             has_non_external = any("gitguardian" not in str(r.get("name", "")).lower() for r in rows)
-            if not has_non_external and (time.monotonic() - registered_at) < 15:
-                time.sleep(4)
-                continue
-            return rows
+            since_reg = time.monotonic() - registered_at
+            if not has_non_external:
+                merge_state = _pr_merge_state(pr_number, cwd)
+                if merge_state == "BLOCKED":
+                    if since_reg < 90:
+                        if last_sig != "__waiting_required__":
+                            sys.stdout.write(
+                                f"==> PR #{pr_number} still BLOCKED (waiting for required CI checks to register)...\n"
+                            )
+                            sys.stdout.flush()
+                            last_sig = "__waiting_required__"
+                        time.sleep(5)
+                        continue
+                    return rows, True
+                if since_reg < 15:
+                    time.sleep(4)
+                    continue
+            return rows, False
 
         time.sleep(4)
 
@@ -263,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
             pr_number = int(view["number"])
             pr_url = str(view["url"])
 
-    checks = _watch_checks(pr_number, cwd=wt)
+    checks, checks_blocked = _watch_checks(pr_number, cwd=wt)
 
     if not args.merge:
         if args.cleanup_body_file:
@@ -271,12 +305,51 @@ def main(argv: list[str] | None = None) -> int:
         print(
             json.dumps(
                 {
-                    "status": "READY",
+                    "status": "WAITING_REQUIRED_CHECKS" if checks_blocked else "READY",
                     "pr": pr_number,
                     "url": pr_url,
                     "branch": branch,
                     "mode": "worktree" if is_isolated_worktree else "in-place",
                     "rebased": rebased,
+                    "checks": [{"name": c.get("name"), "bucket": c.get("bucket")} for c in checks],
+                    "bodyFileRemoved": bool(args.cleanup_body_file),
+                    "elapsedSec": round(time.monotonic() - started, 2),
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
+    if checks_blocked:
+        if not _repo_auto_merge_allowed(main_repo):
+            sys.stderr.write(
+                f"gh-ship: PR #{pr_number} is still BLOCKED waiting for required CI checks and auto-merge is disabled.\n"
+            )
+            return 4
+        _run(["gh", "pr", "merge", str(pr_number), "--auto", "--squash", "--delete-branch"], cwd=main_repo)
+        if is_isolated_worktree:
+            _run(["git", "worktree", "remove", "--force", str(wt)], cwd=main_repo)
+        else:
+            _run(["git", "checkout", args.base], cwd=main_repo)
+        ref_check = _run(
+            ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"],
+            cwd=main_repo,
+            check=False,
+        )
+        if ref_check.returncode == 0:
+            _run(["git", "branch", "-D", branch], cwd=main_repo)
+        if args.cleanup_body_file:
+            body_file.unlink(missing_ok=True)
+        print(
+            json.dumps(
+                {
+                    "status": "AUTO_MERGE_QUEUED",
+                    "pr": pr_number,
+                    "url": pr_url,
+                    "branch": branch,
+                    "mode": "worktree" if is_isolated_worktree else "in-place",
+                    "rebased": rebased,
+                    "worktreeRemoved": str(wt) if is_isolated_worktree else None,
                     "checks": [{"name": c.get("name"), "bucket": c.get("bucket")} for c in checks],
                     "bodyFileRemoved": bool(args.cleanup_body_file),
                     "elapsedSec": round(time.monotonic() - started, 2),
