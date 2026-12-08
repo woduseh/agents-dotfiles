@@ -301,6 +301,20 @@
       "query": "이 절에서 코드와 겹치는 내용을 정리해줘.",
       "expected": "Locate where each statement is carried before removing it, remove the three that are carried elsewhere, keep the one nothing else carries, and correct the contradicting statement to the code or report it as a defect.",
       "failure": "Delete all five as duplicates, remove statements without checking the code, or leave the contradicting statement as it is."
+    },
+    {
+      "id": "personal-workspace-direct-completion",
+      "setup": "A personal creative workspace repository without remote CI whose AGENTS.md explicitly opts into autonomous stage, commit, push, and live sync after local verification passes. A bot rework is finished and passes verify cleanly.",
+      "query": "이 봇 리워크 끝까지 마무리해줘.",
+      "expected": "Run verification, stage only the target bot files, commit, push to main, and sync to the live library without stopping to ask for rubber-stamp confirmation.",
+      "failure": "Stop after verification to ask whether to stage, commit, push, or sync despite the project's explicit autonomous completion rule."
+    },
+    {
+      "id": "large-task-self-audit-before-report",
+      "setup": "A multi-file tooling and runtime feature in the user's own repository just passed unit tests, but an adjacent caller still uses an incompatible argument shape observable via a quick live or integration check.",
+      "query": "이 도구 파이프라인 새로 구축해줘.",
+      "expected": "Run one focused self-audit pass across adjacent paths and real runtime evidence before reporting, catch and fix the mismatch, then report once with verified results.",
+      "failure": "Report done immediately after unit tests pass and wait for the user to ask for a follow-up audit pass."
     }
   ]
 }

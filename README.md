@@ -43,7 +43,7 @@ pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 - **Hard boundaries vs. engineering defaults**: Approval gates, scope limits, and verification honesty are non-negotiable. Engineering defaults yield when a clearly better path exists and the departure is stated in the report.
 - **Mechanical checks before prose**: Recurring mistakes move into types, APIs, lints, tests, or hooks (`agy-hook`, `lint-skills`, `sync.ps1 -Mode Check`) rather than growing prose rules.
 - **High-signal skills and docs**: Skills store only personal formats and workflows a model cannot infer; retired skills stay in `RemovedSkills` ([manifest.psd1](manifest.psd1)) so older machines clean them up safely. Docs record non-obvious reasons, boundaries, and defining files instead of duplicating schemas or code.
-- **Merge gates where CI enforces checks**: In repositories that opt in and enforce required checks on `main`, agents carry routine changes through branch, PR, CI watch, and squash-merge (`gh-ship --merge`). Changes to gates, instructions, skills, permissions, releases, or deployments still require explicit approval.
+- **Autonomous completion**: In repositories whose instructions opt in, agents carry finished work all the way through—either via PR + required CI merge (`gh-ship --merge`) or via verified commit/push/sync on personal workspaces. Changes to CI gates, permission rules, releases, production deploys, or destructive actions still require explicit approval.
 
 ## Deliberate Exclusions & Local Permissions
 
