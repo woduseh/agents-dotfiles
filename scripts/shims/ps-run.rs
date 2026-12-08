@@ -1,10 +1,13 @@
 use std::env;
 use std::ffi::OsString;
+use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, exit};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const PREAMBLE: &str = "[Console]::InputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$env:PYTHONUTF8='1';$env:PYTHONIOENCODING='utf-8';";
+const MAX_ENCODED_CMD_CHARS: usize = 24_000;
 
 fn find_on_path(name: &str) -> Option<PathBuf> {
     let path_var = env::var_os("PATH")?;
@@ -198,6 +201,39 @@ fn main() {
         .collect();
     let encoded = base64_encode(&utf16le);
 
+    if encoded.len() <= MAX_ENCODED_CMD_CHARS {
+        let mut cmd = Command::new(&pwsh);
+        cmd.args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-OutputFormat",
+            "Text",
+            "-EncodedCommand",
+            &encoded,
+        ])
+        .env("PATH", &clean_path)
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8");
+        if is_stdin {
+            cmd.stdin(Stdio::null());
+        }
+        run_pwsh(&mut cmd);
+    }
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_path = env::temp_dir().join(format!("ps-run-{}-{}.ps1", std::process::id(), nanos));
+    let mut bytes = Vec::with_capacity(payload.len() + 3);
+    bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+    bytes.extend_from_slice(payload.as_bytes());
+    if let Err(e) = fs::write(&tmp_path, bytes) {
+        eprintln!("ps-run: failed to write temp script {}: {e}", tmp_path.display());
+        exit(1);
+    }
+
     let mut cmd = Command::new(&pwsh);
     cmd.args([
         "-NoProfile",
@@ -205,14 +241,22 @@ fn main() {
         "Bypass",
         "-OutputFormat",
         "Text",
-        "-EncodedCommand",
-        &encoded,
+        "-File",
     ])
+    .arg(&tmp_path)
     .env("PATH", &clean_path)
     .env("PYTHONUTF8", "1")
     .env("PYTHONIOENCODING", "utf-8");
     if is_stdin {
         cmd.stdin(Stdio::null());
     }
-    run_pwsh(&mut cmd);
+    let result = cmd.status();
+    let _ = fs::remove_file(&tmp_path);
+    match result {
+        Ok(status) => exit(status.code().unwrap_or(1)),
+        Err(e) => {
+            eprintln!("ps-run: failed to launch pwsh: {e}");
+            exit(1);
+        }
+    }
 }
