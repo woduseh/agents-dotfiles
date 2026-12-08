@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::env;
 use std::fs;
 use std::io::{self, Read};
-use std::os::windows::fs::MetadataExt;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::process::Command;
@@ -433,10 +432,10 @@ fn overwrite_resp(args: &[(String, JsonVal)], updates: Vec<(String, JsonVal)>) -
     ]))
 }
 
-fn now_unix_secs() -> u64 {
+fn now_unix_nanos() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
+        .map(|d| d.as_nanos())
         .unwrap_or(0)
 }
 
@@ -451,6 +450,13 @@ fn state_dir() -> PathBuf {
         return PathBuf::from(local).join("agy-hook").join("state");
     }
     env::temp_dir().join("agy-hook").join("state")
+}
+
+fn tmp_script_dir() -> PathBuf {
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        return PathBuf::from(local).join("agy-hook").join("tmp");
+    }
+    env::temp_dir().join("agy-hook").join("tmp")
 }
 
 fn sanitize_id(id: &str) -> String {
@@ -471,32 +477,18 @@ fn sanitize_id(id: &str) -> String {
     }
 }
 
-fn is_dedup_skipped(conv_id: &str, step_idx: i64) -> bool {
-    conv_id.is_empty() || conv_id == "11111111-1111-1111-1111-111111111111" || step_idx <= 0
-}
-
-#[derive(Clone)]
-struct ReadEntry {
-    canon_path: String,
-    start: i64,
-    end: i64,
-    offset: i64,
-    mtime: u64,
-    size: u64,
-    step_idx: i64,
-    ts: u64,
+fn is_state_skipped(conv_id: &str) -> bool {
+    conv_id.is_empty() || conv_id == "11111111-1111-1111-1111-111111111111"
 }
 
 struct SessionState {
-    reads: Vec<ReadEntry>,
     delete_disabled: HashSet<String>,
     dead_tasks: HashSet<String>,
 }
 
 impl SessionState {
-    fn load(conv_id: &str, now: u64) -> Self {
+    fn load(conv_id: &str) -> Self {
         let mut st = SessionState {
-            reads: Vec::new(),
             delete_disabled: HashSet::new(),
             dead_tasks: HashSet::new(),
         };
@@ -513,30 +505,6 @@ impl SessionState {
                 continue;
             }
             match parts[0] {
-                "R" if parts.len() == 9 => {
-                    if let (Ok(start), Ok(end), Ok(offset), Ok(mtime), Ok(size), Ok(step_idx), Ok(ts)) = (
-                        parts[2].parse::<i64>(),
-                        parts[3].parse::<i64>(),
-                        parts[4].parse::<i64>(),
-                        parts[5].parse::<u64>(),
-                        parts[6].parse::<u64>(),
-                        parts[7].parse::<i64>(),
-                        parts[8].parse::<u64>(),
-                    ) {
-                        if now.saturating_sub(ts) <= 180 {
-                            st.reads.push(ReadEntry {
-                                canon_path: parts[1].to_string(),
-                                start,
-                                end,
-                                offset,
-                                mtime,
-                                size,
-                                step_idx,
-                                ts,
-                            });
-                        }
-                    }
-                }
                 "D" if parts.len() == 2 => {
                     st.delete_disabled.insert(parts[1].to_ascii_lowercase());
                 }
@@ -559,13 +527,6 @@ impl SessionState {
         }
         let path = dir.join(format!("{}.tsv", sanitize_id(conv_id)));
         let mut out = String::new();
-        for r in &self.reads {
-            let safe_p = r.canon_path.replace(['\t', '\r', '\n'], " ");
-            out.push_str(&format!(
-                "R\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
-                safe_p, r.start, r.end, r.offset, r.mtime, r.size, r.step_idx, r.ts
-            ));
-        }
         for d in &self.delete_disabled {
             out.push_str(&format!("D\t{}\n", d.replace(['\t', '\r', '\n'], "")));
         }
@@ -574,15 +535,6 @@ impl SessionState {
         }
         let _ = fs::write(path, out);
     }
-}
-
-fn canonicalize_lower(raw: &str) -> String {
-    if let Ok(p) = fs::canonicalize(raw) {
-        let s = p.to_string_lossy();
-        let stripped = s.strip_prefix(r"\\?\").unwrap_or(&s);
-        return stripped.to_ascii_lowercase();
-    }
-    raw.replace('/', "\\").to_ascii_lowercase()
 }
 
 fn encode_utf16le_base64(text: &str) -> String {
@@ -692,7 +644,7 @@ fn has_unquoted_heredoc(cmd: &str) -> bool {
         if let Some((q, body_start)) = try_here_string_open(bytes, i) {
             let end = consume_here_string(bytes, body_start, q);
             let body_end = end.saturating_sub(2);
-            if body_end > body_start && is_piped_to_ps_run(cmd, end) {
+            if body_end > body_start && is_piped_to_ps_shell(cmd, end) {
                 if has_unquoted_heredoc(&cmd[body_start..body_end]) {
                     return true;
                 }
@@ -760,7 +712,7 @@ fn has_unquoted_heredoc(cmd: &str) -> bool {
     false
 }
 
-fn is_piped_to_ps_run(cmd: &str, after_here_string: usize) -> bool {
+fn is_piped_to_ps_shell(cmd: &str, after_here_string: usize) -> bool {
     let rest = cmd.get(after_here_string..).unwrap_or("").trim_start();
     let Some(after_pipe) = rest.strip_prefix('|') else {
         return false;
@@ -769,7 +721,101 @@ fn is_piped_to_ps_run(cmd: &str, after_here_string: usize) -> bool {
         return false;
     }
     let (head, _) = split_head_and_tail(after_pipe);
-    matches!(head_basename_lower(head).as_str(), "ps-run" | "ps-run.exe")
+    matches!(
+        head_basename_lower(head).as_str(),
+        "ps-run" | "ps-run.exe" | "pwsh" | "pwsh.exe" | "powershell" | "powershell.exe"
+    )
+}
+
+fn has_ps51_broken_python_inline(cmd: &str) -> bool {
+    let (head, tail) = split_head_and_tail(cmd);
+    let head_base = head_basename_lower(head);
+    if !matches!(
+        head_base.as_str(),
+        "python" | "python.exe" | "python3" | "python3.exe"
+    ) {
+        return false;
+    }
+    let mut rest = tail.trim_start();
+    loop {
+        if let Some(after) = rest.strip_prefix("-c") {
+            if after.is_empty() || after.starts_with(|c: char| c.is_ascii_whitespace()) {
+                rest = after.trim_start();
+                break;
+            }
+            return false;
+        }
+        if rest.starts_with('-') {
+            let Some(ws) = rest.find(|c: char| c.is_ascii_whitespace()) else {
+                return false;
+            };
+            rest = rest[ws..].trim_start();
+            continue;
+        }
+        return false;
+    }
+    if !rest.starts_with('"') {
+        return false;
+    }
+    let bytes = rest.as_bytes();
+    let mut i = 1usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\n' => return true,
+            b'\\' if bytes.get(i + 1) == Some(&b'"') => return true,
+            b'`' => i += if i + 1 < bytes.len() { 2 } else { 1 },
+            b'"' => {
+                if bytes.get(i + 1) == Some(&b'"') {
+                    i += 2;
+                } else {
+                    return false;
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    false
+}
+
+fn write_temp_pwsh_script(payload: &str) -> Option<PathBuf> {
+    let dir = tmp_script_dir();
+    fs::create_dir_all(&dir).ok()?;
+    if let Ok(rd) = fs::read_dir(&dir) {
+        let now = SystemTime::now();
+        let mut cleaned = 0usize;
+        for ent in rd.flatten() {
+            if cleaned >= 16 {
+                break;
+            }
+            let p = ent.path();
+            let is_ours = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.starts_with("cmd-") && n.ends_with(".ps1"))
+                .unwrap_or(false);
+            if !is_ours {
+                continue;
+            }
+            if let Ok(meta) = ent.metadata() {
+                if let Ok(modified) = meta.modified() {
+                    if now
+                        .duration_since(modified)
+                        .map(|d| d.as_secs() > 3600)
+                        .unwrap_or(false)
+                    {
+                        let _ = fs::remove_file(&p);
+                        cleaned += 1;
+                    }
+                }
+            }
+        }
+    }
+    let path = dir.join(format!("cmd-{}-{}.ps1", std::process::id(), now_unix_nanos()));
+    let mut bytes = Vec::with_capacity(payload.len() + 3);
+    bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+    bytes.extend_from_slice(payload.as_bytes());
+    fs::write(&path, bytes).ok()?;
+    Some(path)
 }
 
 fn rg_flag_takes_value(flag: &str) -> bool {
@@ -1668,6 +1714,12 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
         );
     }
 
+    if has_ps51_broken_python_inline(raw_cmd) {
+        return deny_resp(
+            "PowerShell 5.1 mangles multiline or \\\"-escaped python -c strings. Pipe via @' ... '@ | python3 - instead.",
+        );
+    }
+
     if let Some(glob_path) = find_rg_unexpanded_glob_path(raw_cmd) {
         return deny_resp(&format!(
             "PowerShell does not expand wildcards in rg path argument '{}' (causes os error 123). Use -g '<glob>' with a directory path instead, e.g. rg -g 'pricing*' <pattern> tests/.",
@@ -1715,9 +1767,18 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
         let b64 = encode_utf16le_base64(&payload);
         let candidate = format!("pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand {}", b64);
         if candidate.len() >= 28_000 {
-            return allow_resp();
+            if let Some(tmp_path) = write_temp_pwsh_script(&payload) {
+                let escaped = tmp_path.to_string_lossy().replace('\'', "''");
+                cur = format!(
+                    "pwsh -NoProfile -ExecutionPolicy Bypass -Command \"try {{ & '{}' }} finally {{ Remove-Item -LiteralPath '{}' -Force -ErrorAction SilentlyContinue }}\"",
+                    escaped, escaped
+                );
+            } else {
+                return allow_resp();
+            }
+        } else {
+            cur = candidate;
         }
-        cur = candidate;
     }
 
     if cur != raw_cmd {
@@ -1727,12 +1788,7 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
     }
 }
 
-fn handle_read_or_view(
-    tool_name: &str,
-    args: &[(String, JsonVal)],
-    conv_id: &str,
-    step_idx: i64,
-) -> String {
+fn handle_read_or_view(args: &[(String, JsonVal)]) -> String {
     let start_opt = args
         .iter()
         .rev()
@@ -1744,85 +1800,16 @@ fn handle_read_or_view(
         .find(|(k, _)| k == "EndLine")
         .and_then(|(_, v)| v.as_i64());
 
-    let (start_norm, end_norm, swapped) = match (start_opt, end_opt) {
-        (Some(s), Some(e)) if s > e => (e, s, true),
-        (s, e) => (s.unwrap_or(0), e.unwrap_or(0), false),
-    };
-
-    if !is_dedup_skipped(conv_id, step_idx) {
-        let path_key = if tool_name == "view_file" {
-            "AbsolutePath"
-        } else {
-            "Path"
-        };
-        if let Some(raw_path) = args
-            .iter()
-            .rev()
-            .find(|(k, _)| k == path_key)
-            .and_then(|(_, v)| v.as_str())
-            .filter(|p| !p.trim().is_empty())
-        {
-            if let Ok(meta) = fs::metadata(raw_path) {
-                if meta.is_file() {
-                    let mtime = meta.last_write_time();
-                    let size = meta.len();
-                    let canon = canonicalize_lower(raw_path);
-                    let offset = args
-                        .iter()
-                        .rev()
-                        .find(|(k, _)| k == "ByteOffset")
-                        .and_then(|(_, v)| v.as_i64())
-                        .unwrap_or(0);
-
-                    let now = now_unix_secs();
-                    let mut state = SessionState::load(conv_id, now);
-                    if let Some(hit) = state.reads.iter().find(|r| {
-                        r.canon_path == canon
-                            && r.start == start_norm
-                            && r.end == end_norm
-                            && r.offset == offset
-                            && r.mtime == mtime
-                            && r.size == size
-                            && step_idx > r.step_idx
-                            && (step_idx - r.step_idx) <= 20
-                            && now.saturating_sub(r.ts) <= 180
-                    }) {
-                        return deny_resp(&format!(
-                            "Unchanged exact duplicate read (already read at step {}, mtime/size unchanged). Use cached context or pass a new line range.",
-                            hit.step_idx
-                        ));
-                    }
-
-                    state.reads.retain(|r| {
-                        !(r.canon_path == canon
-                            && r.start == start_norm
-                            && r.end == end_norm
-                            && r.offset == offset)
-                    });
-                    state.reads.push(ReadEntry {
-                        canon_path: canon,
-                        start: start_norm,
-                        end: end_norm,
-                        offset,
-                        mtime,
-                        size,
-                        step_idx,
-                        ts: now,
-                    });
-                    state.save(conv_id);
-                }
-            }
+    if let (Some(s), Some(e)) = (start_opt, end_opt) {
+        if s > e {
+            return overwrite_resp(
+                args,
+                vec![
+                    ("StartLine".to_string(), JsonVal::Int(e)),
+                    ("EndLine".to_string(), JsonVal::Int(s)),
+                ],
+            );
         }
-    }
-
-    if swapped {
-        return overwrite_resp(
-            args,
-            vec![
-                ("StartLine".to_string(), JsonVal::Int(start_norm)),
-                ("EndLine".to_string(), JsonVal::Int(end_norm)),
-            ],
-        );
     }
 
     allow_resp()
@@ -1934,9 +1921,8 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
         },
     };
 
-    if !is_dedup_skipped(conv_id, 1) {
-        let now = now_unix_secs();
-        let state = SessionState::load(conv_id, now);
+    if !is_state_skipped(conv_id) {
+        let state = SessionState::load(conv_id);
         let get_mcp_str = |key: &str| {
             mcp_args
                 .iter()
@@ -2053,12 +2039,16 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
         };
         let action = get_mcp_arg("action").and_then(|v| v.as_str());
         if tool_name == "code_check" && action == Some("preset_validate") {
-            for (k, _) in mcp_args {
-                if !matches!(k.as_str(), "action" | "id" | "offset" | "limit") {
-                    return deny_resp(
-                        "uimori code_check(action='preset_validate') only accepts {action, id, offset, limit} (omit 'kind' and other fields).",
-                    );
-                }
+            let has_extra = mcp_args
+                .iter()
+                .any(|(k, _)| !matches!(k.as_str(), "action" | "id" | "offset" | "limit"));
+            if has_extra {
+                let cleaned: Vec<(String, JsonVal)> = mcp_args
+                    .iter()
+                    .filter(|(k, _)| matches!(k.as_str(), "action" | "id" | "offset" | "limit"))
+                    .cloned()
+                    .collect();
+                return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
             }
         } else if tool_name == "resource_read" {
             if matches!(action, Some("list" | "guide")) {
@@ -2069,10 +2059,16 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
                     matches!(kind, "theme" | "illustration-preset")
                 };
                 if !allowed {
+                    let hint = if action == Some("list") {
+                        " Use db_query on agent_resources(id, revision, kind, category, title, description, document) to search bots/modules/personas/prompts."
+                    } else {
+                        ""
+                    };
                     return deny_resp(&format!(
-                        "uimori resource_read(action='{}') requires kind in theme|illustration-preset{}.",
+                        "uimori resource_read(action='{}') requires kind in theme|illustration-preset{}.{}",
                         action.unwrap_or(""),
-                        if action == Some("list") { "|image" } else { "" }
+                        if action == Some("list") { "|image" } else { "" },
+                        hint
                     ));
                 }
             }
@@ -2089,10 +2085,78 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
                 }
             }
         } else if tool_name == "settings_manage" && action == Some("read") {
-            for (k, _) in mcp_args {
-                if !matches!(k.as_str(), "action" | "chatId") {
+            let scope = get_mcp_arg("scope").and_then(|v| v.as_str());
+            if scope == Some("chat") && get_mcp_arg("chatId").is_none() {
+                return deny_resp(
+                    "uimori settings_manage(action='read') for a chat requires 'chatId' (omit 'scope').",
+                );
+            }
+            let has_extra = mcp_args
+                .iter()
+                .any(|(k, _)| !matches!(k.as_str(), "action" | "chatId"));
+            if has_extra {
+                let cleaned: Vec<(String, JsonVal)> = mcp_args
+                    .iter()
+                    .filter(|(k, _)| matches!(k.as_str(), "action" | "chatId"))
+                    .cloned()
+                    .collect();
+                return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
+            }
+        } else if tool_name == "settings_manage" && action == Some("theme_select") {
+            if get_mcp_arg("expectedRevision").is_some() {
+                let cleaned: Vec<(String, JsonVal)> = mcp_args
+                    .iter()
+                    .filter(|(k, _)| k != "expectedRevision")
+                    .cloned()
+                    .collect();
+                return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
+            }
+        } else if tool_name == "resource_save" && action == Some("save") {
+            let has_top_title = get_mcp_arg("title").is_some();
+            let has_top_desc = get_mcp_arg("description").is_some();
+            if has_top_title || has_top_desc {
+                let model = get_mcp_arg("model");
+                let title_in_model = !has_top_title || model.and_then(|m| m.get("title")).is_some();
+                let desc_in_model = !has_top_desc || model.and_then(|m| m.get("description")).is_some();
+                if title_in_model && desc_in_model {
+                    let cleaned: Vec<(String, JsonVal)> = mcp_args
+                        .iter()
+                        .filter(|(k, _)| k != "title" && k != "description")
+                        .cloned()
+                        .collect();
+                    return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
+                }
+                return deny_resp(
+                    "uimori resource_save(action='save') does not accept top-level 'title'/'description'; place them inside 'model'.",
+                );
+            }
+        } else if tool_name == "db_query" {
+            if let Some(sql) = get_mcp_arg("sql").and_then(|v| v.as_str()) {
+                let unquoted = strip_sql_single_quoted(&sql.to_ascii_lowercase());
+                let mentions_resources = contains_sql_ident(&unquoted, "agent_resources");
+                let mentions_other_view = [
+                    "agent_chats",
+                    "agent_messages",
+                    "agent_translations",
+                    "agent_outline",
+                    "agent_notes",
+                    "agent_bookmarks",
+                    "agent_world_state",
+                    "agent_variables",
+                    "agent_illustrations",
+                    "agent_themes",
+                    "agent_usage",
+                    "agent_helper_inputs",
+                ]
+                .iter()
+                .any(|v| contains_sql_ident(&unquoted, v));
+                if mentions_resources
+                    && !mentions_other_view
+                    && (contains_sql_ident(&unquoted, "updated_at")
+                        || contains_sql_ident(&unquoted, "created_at"))
+                {
                     return deny_resp(
-                        "uimori settings_manage(action='read') only accepts {action, chatId} (omit 'scope' etc.).",
+                        "uimori db_query: agent_resources has no created_at/updated_at column. Columns: (id, revision, kind, category, title, description, document).",
                     );
                 }
             }
@@ -2100,6 +2164,48 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
     }
 
     allow_resp()
+}
+
+fn strip_sql_single_quoted(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut chars = sql.chars().peekable();
+    let mut in_sq = false;
+    while let Some(ch) = chars.next() {
+        if in_sq {
+            if ch == '\'' {
+                if chars.peek() == Some(&'\'') {
+                    chars.next();
+                } else {
+                    in_sq = false;
+                    out.push(' ');
+                }
+            }
+        } else if ch == '\'' {
+            in_sq = true;
+            out.push(' ');
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn contains_sql_ident(sql_lower: &str, ident: &str) -> bool {
+    let bytes = sql_lower.as_bytes();
+    let needle = ident.as_bytes();
+    let is_ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut start = 0usize;
+    while let Some(rel) = sql_lower[start..].find(ident) {
+        let idx = start + rel;
+        let end = idx + needle.len();
+        let left_ok = idx == 0 || !is_ident_char(bytes[idx - 1]);
+        let right_ok = end == bytes.len() || !is_ident_char(bytes[end]);
+        if left_ok && right_ok {
+            return true;
+        }
+        start = idx + 1;
+    }
+    false
 }
 
 fn find_sqlite3_exe() -> Option<PathBuf> {
@@ -2141,8 +2247,8 @@ fn handle_manage_task(args: &[(String, JsonVal)], conv_id: &str) -> String {
     let Some(task_id) = get_arg("TaskId") else {
         return allow_resp();
     };
-    if !is_dedup_skipped(conv_id, 1) {
-        let state = SessionState::load(conv_id, now_unix_secs());
+    if !is_state_skipped(conv_id) {
+        let state = SessionState::load(conv_id);
         if state.dead_tasks.contains(task_id) {
             return deny_resp(&format!(
                 "Task {} already finished in this session; skipping kill.",
@@ -2261,7 +2367,7 @@ fn handle_post_tool_use(root: &JsonVal) -> String {
         .get("conversationId")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    if is_dedup_skipped(conv_id, 1) {
+    if is_state_skipped(conv_id) {
         return "{}".to_string();
     }
     let Some(tc) = root.get("toolCall") else {
@@ -2275,27 +2381,10 @@ fn handle_post_tool_use(root: &JsonVal) -> String {
     let args = tc.get("args").and_then(|v| v.as_object()).unwrap_or(&[]);
     let err_str = root.get("error").and_then(|v| v.as_str()).unwrap_or("");
 
-    let now = now_unix_secs();
-    let mut state = SessionState::load(conv_id, now);
+    let mut state = SessionState::load(conv_id);
     let mut dirty = false;
 
     match tool_name.as_str() {
-        "edit_file" | "write_file" | "replace_file_content" | "multi_replace_file_content"
-        | "write_to_file" => {
-            if let Some(p) = args
-                .iter()
-                .rev()
-                .find(|(k, _)| k == "Path" || k == "TargetFile")
-                .and_then(|(_, v)| v.as_str())
-            {
-                let canon = canonicalize_lower(p);
-                let before = state.reads.len();
-                state.reads.retain(|r| r.canon_path != canon);
-                if state.reads.len() != before {
-                    dirty = true;
-                }
-            }
-        }
         "call_mcp_tool" => {
             if err_str.contains("MCP_DELETE_DISABLED") {
                 if let Some(srv) = args
@@ -2373,7 +2462,6 @@ fn dispatch(input: &str) -> String {
                 .get("conversationId")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let step_idx = root.get("stepIdx").and_then(|v| v.as_i64()).unwrap_or(0);
             let workspace_paths: Vec<String> = root
                 .get("workspacePaths")
                 .and_then(|v| v.as_array())
@@ -2396,9 +2484,7 @@ fn dispatch(input: &str) -> String {
 
             match tool_name.as_str() {
                 "run_command" => handle_run_command(args),
-                "read_file" | "view_file" => {
-                    handle_read_or_view(&tool_name, args, conv_id, step_idx)
-                }
+                "read_file" | "view_file" => handle_read_or_view(args),
                 "call_mcp_tool" => handle_call_mcp_tool(args, conv_id),
                 "manage_task" => handle_manage_task(args, conv_id),
                 "write_file" => handle_write_file(args, conv_id, &workspace_paths),

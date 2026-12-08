@@ -83,6 +83,8 @@ fn main() {
     let target = resolve_real_python();
     let tail = extract_raw_tail();
     let mut cmd = Command::new(&target);
+    cmd.env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8");
     if !tail.is_empty() {
         cmd.raw_arg(tail);
     }

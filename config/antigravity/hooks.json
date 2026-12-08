@@ -22,7 +22,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file|call_mcp_tool|manage_task",
+        "matcher": "call_mcp_tool|manage_task",
         "hooks": [
           {
             "type": "command",

@@ -91,6 +91,7 @@ def create_mcp_fixture_home() -> tempfile.TemporaryDirectory:
         "illustration_manage": {"name": "illustration_manage", "parameters": {"type": "object"}},
         "context_notes": {"name": "context_notes", "parameters": {"type": "object"}},
         "chat_manage": {"name": "chat_manage", "parameters": {"type": "object"}},
+        "db_query": {"name": "db_query", "parameters": {"type": "object"}},
     }
     for name, body in schemas.items():
         (uimori_dir / f"{name}.json").write_text(json.dumps(body), encoding="utf-8", newline="")
@@ -254,7 +255,19 @@ class TestAgyHookBinary(unittest.TestCase):
             "toolCall": {"id": "big1", "name": "run_command", "args": {"CommandLine": big_cmd}},
         })
         self.assertEqual(rc_big, 0)
-        self.assertEqual(resp_big, {"decision": "allow"})
+        self.assertEqual(resp_big["decision"], "allow")
+        big_rw = resp_big.get("overwrite", {}).get("CommandLine", "")
+        self.assertIn("Remove-Item -LiteralPath", big_rw)
+        ps_big = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", big_rw],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        self.assertEqual(ps_big.returncode, 0, ps_big.stderr)
+        self.assertIn("ok", ps_big.stdout)
 
     def test_run_command_and_or_utf16le_encoded_command(self) -> None:
         rc, resp, _ = run_hook({
@@ -325,7 +338,7 @@ class TestAgyHookBinary(unittest.TestCase):
             self.assertEqual(rc2, 0)
             self.assertEqual(resp2, {"decision": "allow"})
 
-    def test_read_file_line_swap_and_session_dedup_invalidation(self) -> None:
+    def test_read_file_line_swap_and_repeated_reads_allowed(self) -> None:
         conv_id = f"unit-test-{uuid.uuid4()}"
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -348,7 +361,7 @@ class TestAgyHookBinary(unittest.TestCase):
                     "toolCall": {"id": "r0b", "name": "read_file", "args": {"Path": str(f), "StartLine": 5, "EndLine": 20}},
                 })
                 self.assertEqual(rc0b, 0)
-                self.assertEqual(resp0b["decision"], "deny")
+                self.assertEqual(resp0b, {"decision": "allow"})
 
                 rc1, resp1, _ = run_hook({
                     "hookEventName": "PreToolUse",
@@ -366,43 +379,7 @@ class TestAgyHookBinary(unittest.TestCase):
                     "toolCall": {"id": "r2", "name": "read_file", "args": {"Path": str(f), "StartLine": 1, "EndLine": 10}},
                 })
                 self.assertEqual(rc2, 0)
-                self.assertEqual(resp2["decision"], "deny")
-
-                rc_post, resp_post, _ = run_hook({
-                    "hookEventName": "PostToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 5,
-                    "toolCall": {"id": "e1", "name": "edit_file", "args": {"Path": str(f), "Target": "a", "Replacement": "b"}},
-                })
-                self.assertEqual(rc_post, 0)
-                self.assertEqual(resp_post, {})
-
-                rc3, resp3, _ = run_hook({
-                    "hookEventName": "PreToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 6,
-                    "toolCall": {"id": "r3", "name": "read_file", "args": {"Path": str(f), "StartLine": 1, "EndLine": 10}},
-                })
-                self.assertEqual(rc3, 0)
-                self.assertEqual(resp3, {"decision": "allow"})
-
-                rc_post2, resp_post2, _ = run_hook({
-                    "hookEventName": "PostToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 7,
-                    "toolCall": {"id": "e2", "name": "replace_file_content", "args": {"TargetFile": str(f)}},
-                })
-                self.assertEqual(rc_post2, 0)
-                self.assertEqual(resp_post2, {})
-
-                rc4, resp4, _ = run_hook({
-                    "hookEventName": "PreToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 8,
-                    "toolCall": {"id": "r4", "name": "read_file", "args": {"Path": str(f), "StartLine": 1, "EndLine": 10}},
-                })
-                self.assertEqual(rc4, 0)
-                self.assertEqual(resp4, {"decision": "allow"})
+                self.assertEqual(resp2, {"decision": "allow"})
         finally:
             cleanup_hook_state(conv_id)
 
@@ -431,9 +408,9 @@ class TestAgyHookBinary(unittest.TestCase):
                 "hookEventName": "PreToolUse",
                 "conversationId": conv_id,
                 "stepIdx": 3,
-                "toolCall": {"id": "m3", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "code_check", "Arguments": {"action": "preset_validate", "kind": "prompt-preset"}}},
+                "toolCall": {"id": "m3", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "code_check", "Arguments": {"action": "preset_validate", "id": "p1", "kind": "prompt-preset"}}},
             }, env=self.mcp_env)
-            self.assertEqual(resp_pv["decision"], "deny")
+            self.assertEqual(resp_pv, {"decision": "allow", "overwrite": {"Arguments": {"action": "preset_validate", "id": "p1"}}})
 
             _, resp_rr, _ = run_hook({
                 "hookEventName": "PreToolUse",
@@ -442,6 +419,7 @@ class TestAgyHookBinary(unittest.TestCase):
                 "toolCall": {"id": "m4", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_read", "Arguments": {"action": "list", "kind": "prompt-preset"}}},
             }, env=self.mcp_env)
             self.assertEqual(resp_rr["decision"], "deny")
+            self.assertIn("agent_resources", resp_rr["reason"])
 
             _, resp_ib, _ = run_hook({
                 "hookEventName": "PreToolUse",
@@ -457,7 +435,15 @@ class TestAgyHookBinary(unittest.TestCase):
                 "stepIdx": 6,
                 "toolCall": {"id": "m6", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "read", "scope": "global"}}},
             }, env=self.mcp_env)
-            self.assertEqual(resp_sm["decision"], "deny")
+            self.assertEqual(resp_sm, {"decision": "allow", "overwrite": {"Arguments": {"action": "read"}}})
+
+            _, resp_sm_chat_missing, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6a", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "read", "scope": "chat"}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_sm_chat_missing["decision"], "deny")
 
             _, resp_smc, _ = run_hook({
                 "hookEventName": "PreToolUse",
@@ -466,6 +452,56 @@ class TestAgyHookBinary(unittest.TestCase):
                 "toolCall": {"id": "m6b", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "read", "chatId": "chat-123"}}},
             }, env=self.mcp_env)
             self.assertEqual(resp_smc, {"decision": "allow"})
+
+            _, resp_ts, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6c", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "theme_select", "dimension": "storyUi", "scope": "bot", "targetId": "b1", "themeId": "t1", "expectedRevision": 7}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_ts, {"decision": "allow", "overwrite": {"Arguments": {"action": "theme_select", "dimension": "storyUi", "scope": "bot", "targetId": "b1", "themeId": "t1"}}})
+
+            _, resp_rs_dup, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6d", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "save", "kind": "theme", "title": "T", "model": {"title": "T"}}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_rs_dup, {"decision": "allow", "overwrite": {"Arguments": {"action": "save", "kind": "theme", "model": {"title": "T"}}}})
+
+            _, resp_rs_miss, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6e", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "save", "kind": "theme", "title": "T", "model": {}}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_rs_miss["decision"], "deny")
+            self.assertIn("model", resp_rs_miss["reason"])
+
+            _, resp_dq_bad, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6f", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "db_query", "Arguments": {"sql": "SELECT id, title FROM agent_resources ORDER BY updated_at DESC"}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_dq_bad["decision"], "deny")
+            self.assertIn("agent_resources", resp_dq_bad["reason"])
+
+            _, resp_dq_json, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6g", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "db_query", "Arguments": {"sql": "SELECT id, json_extract(document, '$.updated_at') FROM agent_resources"}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_dq_json, {"decision": "allow"})
+
+            _, resp_dq_join, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "conversationId": conv_id,
+                "stepIdx": 6,
+                "toolCall": {"id": "m6h", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "db_query", "Arguments": {"sql": "SELECT r.id, n.updated_at FROM agent_resources r JOIN agent_notes n ON 1=1"}}},
+            }, env=self.mcp_env)
+            self.assertEqual(resp_dq_join, {"decision": "allow"})
 
             run_hook({
                 "hookEventName": "PostToolUse",
@@ -638,7 +674,7 @@ class TestTier5HookRegressions(unittest.TestCase):
                     "stepIdx": 1,
                     "toolCall": {"id": "c1", "name": "call_mcp_tool", "args": {"ServerName": srv, "ToolName": "settings_manage", "Arguments": {"action": "read", "scope": "global"}}},
                 }, env=self.mcp_env)
-                self.assertEqual(resp_sm["decision"], "deny", f"Expected deny for {srv}: {resp_sm}")
+                self.assertEqual(resp_sm, {"decision": "allow", "overwrite": {"Arguments": {"action": "read"}}}, f"Expected normalize for {srv}: {resp_sm}")
 
                 _, resp_cc, _ = run_hook({
                     "hookEventName": "PreToolUse",
@@ -646,7 +682,7 @@ class TestTier5HookRegressions(unittest.TestCase):
                     "stepIdx": 2,
                     "toolCall": {"id": "c2", "name": "call_mcp_tool", "args": {"ServerName": srv, "ToolName": "code_check", "Arguments": {"action": "preset_validate", "kind": "prompt-preset"}}},
                 }, env=self.mcp_env)
-                self.assertEqual(resp_cc["decision"], "deny")
+                self.assertEqual(resp_cc, {"decision": "allow", "overwrite": {"Arguments": {"action": "preset_validate"}}})
 
             run_hook({
                 "hookEventName": "PostToolUse",
@@ -847,61 +883,67 @@ class TestTier5HookRegressions(unittest.TestCase):
         self.assertEqual(rc_wf_allow, 0)
         self.assertEqual(resp_wf_allow, {"decision": "allow"})
 
-        conv_id = f"unit-inv-{uuid.uuid4()}"
-        try:
-            with tempfile.TemporaryDirectory(prefix="unit_inv_") as tmp:
-                f = pathlib.Path(tmp) / "target.txt"
-                f.write_text("hello\n", encoding="utf-8")
-                step = 1
-                for idx, (mut_tool, path_key) in enumerate((
-                    ("write_file", "Path"),
-                    ("multi_replace_file_content", "TargetFile"),
-                    ("write_to_file", "TargetFile"),
-                )):
-                    end_line = 5 + idx
-                    _, resp_r1, _ = run_hook({
-                        "hookEventName": "PreToolUse",
-                        "conversationId": conv_id,
-                        "stepIdx": step,
-                        "toolCall": {"id": f"r_{step}", "name": "read_file", "args": {"Path": str(f), "StartLine": 1, "EndLine": end_line}},
-                    })
-                    self.assertEqual(resp_r1, {"decision": "allow"})
-                    step += 1
-                    _, resp_r2, _ = run_hook({
-                        "hookEventName": "PreToolUse",
-                        "conversationId": conv_id,
-                        "stepIdx": step,
-                        "toolCall": {"id": f"r_{step}", "name": "read_file", "args": {"Path": str(f), "StartLine": 1, "EndLine": end_line}},
-                    })
-                    self.assertEqual(resp_r2["decision"], "deny")
-                    step += 1
-                    run_hook({
-                        "hookEventName": "PostToolUse",
-                        "conversationId": conv_id,
-                        "stepIdx": step,
-                        "toolCall": {"id": f"m_{step}", "name": mut_tool, "args": {path_key: str(f)}},
-                    })
-                    step += 1
-                    _, resp_r3, _ = run_hook({
-                        "hookEventName": "PreToolUse",
-                        "conversationId": conv_id,
-                        "stepIdx": step,
-                        "toolCall": {"id": f"r_{step}", "name": "read_file", "args": {"Path": str(f), "StartLine": 1, "EndLine": end_line}},
-                    })
-                    self.assertEqual(resp_r3, {"decision": "allow"}, f"{mut_tool} did not invalidate read cache")
-                    step += 1
-        finally:
-            cleanup_hook_state(conv_id)
+    def test_ps_run_here_string_heredoc_python_inline_and_rg_unexpanded_glob_guards(self) -> None:
+        for bad_hs in (
+            "@'\npython3 - <<'PY'\nprint(1)\nPY\n'@ | ps-run --stdin",
+            "@'\npython3 - <<'PY'\nprint(1)\nPY\n'@ | pwsh -NoProfile -Command -",
+        ):
+            rc1, resp1, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "hr1", "name": "run_command", "args": {"CommandLine": bad_hs}},
+            })
+            self.assertEqual(rc1, 0)
+            self.assertEqual(resp1["decision"], "deny", f"Expected deny for: {bad_hs}")
+            self.assertIn("heredoc", resp1["reason"].lower())
 
-    def test_ps_run_here_string_heredoc_and_rg_unexpanded_glob_guards(self) -> None:
-        ps_run_bad = "@'\npython3 - <<'PY'\nprint(1)\nPY\n'@ | ps-run --stdin"
-        rc1, resp1, _ = run_hook({
-            "hookEventName": "PreToolUse",
-            "toolCall": {"id": "hr1", "name": "run_command", "args": {"CommandLine": ps_run_bad}},
-        })
-        self.assertEqual(rc1, 0)
-        self.assertEqual(resp1["decision"], "deny")
-        self.assertIn("heredoc", resp1["reason"].lower())
+        for bad_py in (
+            'python3 -c "\nimport os\nprint(1)\n"',
+            r'python -c "import json; print(json.dumps(\"hi\"))"',
+        ):
+            rc_py, resp_py, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "py1", "name": "run_command", "args": {"CommandLine": bad_py}},
+            })
+            self.assertEqual(rc_py, 0)
+            self.assertEqual(resp_py["decision"], "deny", f"Expected deny for: {bad_py}")
+            self.assertIn("@' ... '@ | python3 -", resp_py["reason"])
+
+        for ok_py in (
+            'python -c "print(\'ok\')"',
+            'python -c "print(1)"; echo "trailing \\"quote\\""',
+        ):
+            rc_ok, resp_ok, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "py_ok", "name": "run_command", "args": {"CommandLine": ok_py}},
+            })
+            self.assertEqual(rc_ok, 0)
+            self.assertEqual(resp_ok["decision"], "allow", f"Unexpected deny for: {ok_py}: {resp_ok}")
+
+        ps_run_exe = HOOK_EXE.parent / "ps-run.exe"
+        if ps_run_exe.is_file():
+            big_ps = "\n".join([f"$x = '{'a' * 120}'" for _ in range(120)]) + "\nWrite-Output 'BIG_PS_RUN_한글_OK'\n"
+            proc_big = subprocess.run(
+                [str(ps_run_exe), "--stdin"],
+                input=big_ps.encode("utf-8"),
+                capture_output=True,
+                timeout=15,
+            )
+            self.assertEqual(proc_big.returncode, 0, proc_big.stderr.decode("utf-8", errors="replace"))
+            self.assertIn("BIG_PS_RUN_한글_OK", proc_big.stdout.decode("utf-8", errors="replace"))
+
+        py3_exe = HOOK_EXE.parent / "python3.exe"
+        if py3_exe.is_file():
+            clean_env = dict(os.environ)
+            clean_env.pop("PYTHONUTF8", None)
+            clean_env.pop("PYTHONIOENCODING", None)
+            proc_py3 = subprocess.run(
+                [str(py3_exe), "-c", "import os, sys; print(os.environ.get('PYTHONUTF8'), os.environ.get('PYTHONIOENCODING'), '한글')"],
+                capture_output=True,
+                env=clean_env,
+                timeout=10,
+            )
+            self.assertEqual(proc_py3.returncode, 0, proc_py3.stderr.decode("utf-8", errors="replace"))
+            self.assertIn("1 utf-8 한글", proc_py3.stdout.decode("utf-8", errors="replace"))
 
         ps_run_quoted = "@'\n$note = \"literal <<EOF\"\nWrite-Output $note\n'@ | ps-run --stdin"
         rc2, resp2, _ = run_hook({
