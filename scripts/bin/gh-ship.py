@@ -52,6 +52,28 @@ def _resolve_main_repo(wt: Path) -> Path:
     raise SystemExit("gh-ship: could not resolve main worktree path")
 
 
+def _detach_and_remove_worktree(wt: Path, main_repo: Path) -> tuple[str | None, str | None]:
+    _run(["git", "checkout", "--detach", "HEAD"], cwd=wt, check=False)
+    try:
+        os.chdir(str(main_repo))
+    except OSError:
+        pass
+    rm = _run(
+        ["git", "worktree", "remove", "--force", str(wt)],
+        cwd=main_repo,
+        capture=True,
+        check=False,
+    )
+    if rm.returncode == 0:
+        return str(wt), None
+    _run(["git", "worktree", "prune"], cwd=main_repo, check=False)
+    detail = (rm.stderr or rm.stdout or "").strip()
+    sys.stderr.write(
+        f"gh-ship: warning: could not delete worktree directory '{wt}' (likely locked by caller CWD); continuing merge. {detail}\n"
+    )
+    return None, str(wt)
+
+
 def _run_rebase_verification(wt: Path, verify_cmd: str) -> None:
     if verify_cmd:
         if os.name == "nt":
@@ -327,8 +349,10 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 4
         _run(["gh", "pr", "merge", str(pr_number), "--auto", "--squash", "--delete-branch"], cwd=main_repo)
+        wt_removed: str | None = None
+        wt_pending: str | None = None
         if is_isolated_worktree:
-            _run(["git", "worktree", "remove", "--force", str(wt)], cwd=main_repo)
+            wt_removed, wt_pending = _detach_and_remove_worktree(wt, main_repo)
         else:
             _run(["git", "checkout", args.base], cwd=main_repo)
         ref_check = _run(
@@ -349,7 +373,8 @@ def main(argv: list[str] | None = None) -> int:
                     "branch": branch,
                     "mode": "worktree" if is_isolated_worktree else "in-place",
                     "rebased": rebased,
-                    "worktreeRemoved": str(wt) if is_isolated_worktree else None,
+                    "worktreeRemoved": wt_removed,
+                    "worktreePendingCleanup": wt_pending,
                     "checks": [{"name": c.get("name"), "bucket": c.get("bucket")} for c in checks],
                     "bodyFileRemoved": bool(args.cleanup_body_file),
                     "elapsedSec": round(time.monotonic() - started, 2),
@@ -359,8 +384,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    wt_removed = None
+    wt_pending = None
     if is_isolated_worktree:
-        _run(["git", "worktree", "remove", "--force", str(wt)], cwd=main_repo)
+        wt_removed, wt_pending = _detach_and_remove_worktree(wt, main_repo)
     else:
         _run(["git", "checkout", args.base], cwd=main_repo)
 
@@ -395,7 +422,8 @@ def main(argv: list[str] | None = None) -> int:
                 "branch": branch,
                 "mode": "worktree" if is_isolated_worktree else "in-place",
                 "rebased": rebased,
-                "worktreeRemoved": str(wt) if is_isolated_worktree else None,
+                "worktreeRemoved": wt_removed,
+                "worktreePendingCleanup": wt_pending,
                 "fastForwarded": fast_forwarded,
                 "mainHead": main_head,
                 "bodyFileRemoved": bool(args.cleanup_body_file),
