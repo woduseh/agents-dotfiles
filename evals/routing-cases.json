@@ -1,16 +1,12 @@
 {
   "purpose": "Manual trigger seeds for this repository's skills. Run each query in a fresh session with these skills installed and check that the expected skill loads and the excluded one does not. A null expectation means none of this repository's skills is needed; other installed skills may still apply. These cases are not an automated model evaluation.",
   "cases": [
-    {"query": "이제 compact 하려는데 그 전에 남은 일 있어?", "expect": "pre-compact", "exclude": ["writing-for-readers", "release-suite"]},
-    {"query": "I'm about to wrap up this session. Is anything left uncommitted or still running?", "expect": "pre-compact", "exclude": ["writing-for-readers", "release-suite"]},
-    {"query": "지금 변경분 커밋하고 푸시해줘.", "expect": null, "exclude": ["pre-compact", "writing-for-readers", "release-suite"], "note": "A commit or push request on its own follows the global instructions, not pre-compact or release-suite."},
-    {"query": "이번 배포 릴리스 노트 초안 써줘. 사용자한테 바뀌는 점 위주로 정리해줘.", "expect": "writing-for-readers", "exclude": ["pre-compact", "release-suite"]},
-    {"query": "Draft the pull request body for this branch with the verification evidence.", "expect": "writing-for-readers", "exclude": ["pre-compact", "release-suite"]},
-    {"query": "uifumi랑 uibeni 새 버전 릴리스 올리고 로컬 MCP 바이너리도 갱신해줘.", "expect": "release-suite", "exclude": ["pre-compact"]},
-    {"query": "Cut the next Uimori release and deploy it to Oracle.", "expect": "release-suite", "exclude": ["pre-compact"]},
-    {"query": "이 기능의 사용자 가이드 문서를 새로 써줘.", "expect": null, "exclude": ["writing-for-readers", "pre-compact", "release-suite"], "note": "Guides and reference docs follow global project-doc principles, not two-layer reporting."},
-    {"query": "OrderService의 NPE를 고쳐줘.", "expect": null, "exclude": ["writing-for-readers", "pre-compact", "release-suite"], "note": "Routine bug fixes need no skill."},
-    {"query": "이 함수가 무슨 일을 하는지 두 문장으로 설명해줘.", "expect": null, "exclude": ["writing-for-readers", "pre-compact", "release-suite"]},
-    {"query": "이번 변경에서 호환성 분기를 유지한 이유와 실제 검증 결과를 커밋 메시지에 남겨줘. 커밋 실행은 하지 마.", "expect": null, "exclude": ["writing-for-readers", "pre-compact", "release-suite"], "note": "Commit rationale is covered by global instructions."}
+    {"query": "uifumi랑 uibeni 새 버전 릴리스 올리고 로컬 MCP 바이너리도 갱신해줘.", "expect": "release-suite", "exclude": []},
+    {"query": "Cut the next Uimori release and deploy it to Oracle.", "expect": "release-suite", "exclude": []},
+    {"query": "uibeni 로컬 MCP 바이너리만 새로 빌드해서 반영해줘.", "expect": "release-suite", "exclude": []},
+    {"query": "지금 변경분 커밋하고 푸시해줘.", "expect": null, "exclude": ["release-suite"], "note": "A routine commit or push follows global instructions, not release-suite."},
+    {"query": "이번 배포 PR 본문에 영향 요약이랑 검증 결과 정리해줘.", "expect": null, "exclude": ["release-suite"], "note": "Two-layer PR/release-note formatting lives in global instructions."},
+    {"query": "OrderService의 NPE를 고쳐줘.", "expect": null, "exclude": ["release-suite"], "note": "Routine bug fixes need no skill."},
+    {"query": "이 함수가 무슨 일을 하는지 두 문장으로 설명해줘.", "expect": null, "exclude": ["release-suite"]}
   ]
 }

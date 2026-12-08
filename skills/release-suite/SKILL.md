@@ -5,7 +5,7 @@ description: "Unified versioned release, GitHub Release tagging, Oracle producti
 
 # Release Suite (Uifumi · Uibeni · Uimori)
 
-Unified release, Oracle deployment, and local MCP update procedure for 재연님's three sibling repositories. Run commit, push, release, or deploy only when explicitly requested.
+Unified release, Oracle deployment, and local MCP update procedure for 재연님's three sibling repositories. Proceed autonomously once build, tests, and release checks pass.
 
 ## Repository Map & Installed Paths
 
@@ -17,12 +17,12 @@ Unified release, Oracle deployment, and local MCP update procedure for 재연님
 
 ## Parallel Workflow
 
-Run `uifumi`, `uibeni`, and `uimori` in parallel whenever multiple repositories are requested. Script internals live in each repository's release script; only the invocation contract and non-scripted operational guards are kept here.
+Run `uifumi`, `uibeni`, and `uimori` in parallel whenever multiple repositories are part of the release. Script internals live in each repository's release script; only the invocation contract and non-scripted operational guards are kept here.
 
 ### 1. Uifumi & Uibeni (`scripts/release.ps1`)
 
-1. Inspect `git status -sb`, `git log -n 5 --oneline`, and `gh release list -L 3`; commit pending work on `main` only if requested.
-2. Draft concise Korean two-layer release notes to a temp file, placing the `{{SHA256_TABLE}}` placeholder inside `<details>`.
+1. Inspect `git status -sb`, `git log -n 5 --oneline`, and `gh release list -L 3`; commit verified pending work on `main` if it belongs in the release.
+2. Draft concise Korean two-layer release notes (brief impact/risks on top, `{{SHA256_TABLE}}` and detailed changes inside `<details>`) to a temp file.
 3. Run:
 
 ```powershell
@@ -38,8 +38,7 @@ npm.cmd run install:local
 ### 2. Uimori (`scripts/release-cut.mjs` & `scripts/release-oracle.mjs`)
 
 1. Inspect `git status -sb`, `git log <last-tag>..HEAD --oneline`, and verify `main` matches `origin/main`.
-2. Announce the target version (`vX.Y.Z`) and commit scope before pushing.
-3. Update `README.ko.md` / `README.md` summary banners if needed, write release notes to a temp file (or `docs/releases/vX.Y.Z.md`), and run:
+2. Update `README.ko.md` / `README.md` summary banners if needed, write concise two-layer release notes to a temp file (or `docs/releases/vX.Y.Z.md`), and run:
 
 ```powershell
 npm.cmd run release:cut -- --version X.Y.Z --notes-file <temp-notes.md> --push --deploy

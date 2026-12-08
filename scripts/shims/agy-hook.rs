@@ -482,14 +482,12 @@ fn is_state_skipped(conv_id: &str) -> bool {
 }
 
 struct SessionState {
-    delete_disabled: HashSet<String>,
     dead_tasks: HashSet<String>,
 }
 
 impl SessionState {
     fn load(conv_id: &str) -> Self {
         let mut st = SessionState {
-            delete_disabled: HashSet::new(),
             dead_tasks: HashSet::new(),
         };
         if conv_id.is_empty() {
@@ -505,9 +503,6 @@ impl SessionState {
                 continue;
             }
             match parts[0] {
-                "D" if parts.len() == 2 => {
-                    st.delete_disabled.insert(parts[1].to_ascii_lowercase());
-                }
                 "K" if parts.len() == 2 => {
                     st.dead_tasks.insert(parts[1].to_string());
                 }
@@ -527,9 +522,6 @@ impl SessionState {
         }
         let path = dir.join(format!("{}.tsv", sanitize_id(conv_id)));
         let mut out = String::new();
-        for d in &self.delete_disabled {
-            out.push_str(&format!("D\t{}\n", d.replace(['\t', '\r', '\n'], "")));
-        }
         for k in &self.dead_tasks {
             out.push_str(&format!("K\t{}\n", k.replace(['\t', '\r', '\n'], "")));
         }
@@ -1228,201 +1220,6 @@ fn try_rewrite_es(cmd: &str) -> Option<String> {
     Some(parts.join(" "))
 }
 
-fn try_rewrite_gci_to_fd(cmd: &str) -> Option<String> {
-    let toks = parse_simple_tokens(cmd)?;
-    if toks.is_empty() {
-        return None;
-    }
-    let head = toks[0].to_ascii_lowercase();
-    if head != "get-childitem" && head != "gci" {
-        return None;
-    }
-    let mut has_recurse = false;
-    let mut path_val: Option<String> = None;
-    let mut filter_val: Option<String> = None;
-    let mut only_files = false;
-    let mut only_dirs = false;
-    let mut depth_val: Option<String> = None;
-
-    let mut i = 1usize;
-    while i < toks.len() {
-        let t = &toks[i];
-        let low = t.to_ascii_lowercase();
-        if low == "-recurse" || low == "-r" || low == "-rec" {
-            has_recurse = true;
-            i += 1;
-        } else if low == "-file" {
-            only_files = true;
-            i += 1;
-        } else if low == "-directory" || low == "-dir" || low == "-ad" {
-            only_dirs = true;
-            i += 1;
-        } else if low == "-name" {
-            i += 1;
-        } else if low == "-path" || low == "-literalpath" {
-            let v = toks.get(i + 1)?.clone();
-            if v.contains(',') || v.contains('*') {
-                return None;
-            }
-            path_val = Some(v);
-            i += 2;
-        } else if low == "-filter" || low == "-include" {
-            let v = toks.get(i + 1)?.clone();
-            if v.contains(',') {
-                return None;
-            }
-            filter_val = Some(v);
-            i += 2;
-        } else if low == "-depth" {
-            let v = toks.get(i + 1)?.clone();
-            if v.parse::<u32>().is_err() {
-                return None;
-            }
-            depth_val = Some(v);
-            i += 2;
-        } else if t.starts_with('-') {
-            return None;
-        } else if path_val.is_none() {
-            if t.contains(',') || t.contains('*') {
-                return None;
-            }
-            path_val = Some(t.clone());
-            i += 1;
-        } else {
-            return None;
-        }
-    }
-
-    if !has_recurse || (only_files && only_dirs) {
-        return None;
-    }
-
-    let mut parts = vec!["fd".to_string()];
-    if only_files {
-        parts.push("-t f".to_string());
-    } else if only_dirs {
-        parts.push("-t d".to_string());
-    }
-    if let Some(d) = depth_val {
-        parts.push(format!("-d {}", d));
-    }
-    if let Some(f) = filter_val {
-        parts.push("-g".to_string());
-        parts.push("--".to_string());
-        parts.push(quote_cli_arg(&f));
-        if let Some(p) = path_val {
-            parts.push(quote_cli_arg(&p));
-        }
-    } else if let Some(p) = path_val {
-        parts.push(".".to_string());
-        parts.push(quote_cli_arg(&p));
-    }
-    Some(parts.join(" "))
-}
-
-fn try_rewrite_select_string_to_rg(cmd: &str) -> Option<String> {
-    let toks = parse_simple_tokens(cmd)?;
-    if toks.is_empty() {
-        return None;
-    }
-    let head = toks[0].to_ascii_lowercase();
-    if head != "select-string" && head != "sls" {
-        return None;
-    }
-    let mut path_val: Option<String> = None;
-    let mut pattern_val: Option<String> = None;
-    let mut simple_match = false;
-    let mut case_sensitive = false;
-    let mut list_only = false;
-
-    let mut i = 1usize;
-    while i < toks.len() {
-        let t = &toks[i];
-        let low = t.to_ascii_lowercase();
-        if low == "-path" || low == "-literalpath" {
-            let v = toks.get(i + 1)?.clone();
-            if v.contains(',') {
-                return None;
-            }
-            path_val = Some(v);
-            i += 2;
-        } else if low == "-pattern" {
-            let v = toks.get(i + 1)?.clone();
-            if v.contains(',') {
-                return None;
-            }
-            pattern_val = Some(v);
-            i += 2;
-        } else if low == "-simplematch" {
-            simple_match = true;
-            i += 1;
-        } else if low == "-casesensitive" {
-            case_sensitive = true;
-            i += 1;
-        } else if low == "-list" {
-            list_only = true;
-            i += 1;
-        } else if t.starts_with('-') {
-            return None;
-        } else if pattern_val.is_none() {
-            pattern_val = Some(t.clone());
-            i += 1;
-        } else if path_val.is_none() {
-            path_val = Some(t.clone());
-            i += 1;
-        } else {
-            return None;
-        }
-    }
-
-    let pattern = pattern_val?;
-    if pattern.is_empty() {
-        return None;
-    }
-
-    let mut parts = vec!["rg".to_string(), "-n".to_string(), "-H".to_string()];
-    if !case_sensitive {
-        parts.push("-i".to_string());
-    }
-    if simple_match {
-        parts.push("-F".to_string());
-    }
-    if list_only {
-        parts.push("-l".to_string());
-    }
-
-    let mut search_target: Option<String> = None;
-    if let Some(p) = path_val {
-        if p.contains('*') || p.contains('?') {
-            let norm = p.replace('/', "\\");
-            if let Some(idx) = norm.rfind('\\') {
-                let dir = &norm[..idx];
-                let glob = &norm[idx + 1..];
-                if glob.is_empty() {
-                    return None;
-                }
-                parts.push("-g".to_string());
-                parts.push(quote_cli_arg(glob));
-                if !dir.is_empty() && !dir.contains('*') && !dir.contains('?') {
-                    search_target = Some(dir.to_string());
-                }
-            } else {
-                parts.push("-g".to_string());
-                parts.push(quote_cli_arg(&p));
-            }
-        } else {
-            search_target = Some(p);
-        }
-    }
-
-    parts.push("--".to_string());
-    parts.push(quote_cli_arg(&pattern));
-    if let Some(tgt) = search_target {
-        parts.push(quote_cli_arg(&tgt));
-    }
-    Some(parts.join(" "))
-}
-
 fn is_ps_type_cast(tok: &str) -> bool {
     if tok.len() < 3 || !tok.starts_with('[') || !tok.ends_with(']') || tok.contains('$') {
         return false;
@@ -1737,16 +1534,6 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
             cur = rewritten;
             native_rewritten = true;
         }
-    } else if head_base == "get-childitem" || head_base == "gci" {
-        if let Some(rewritten) = try_rewrite_gci_to_fd(raw_cmd) {
-            cur = rewritten;
-            native_rewritten = true;
-        }
-    } else if head_base == "select-string" || head_base == "sls" {
-        if let Some(rewritten) = try_rewrite_select_string_to_rg(raw_cmd) {
-            cur = rewritten;
-            native_rewritten = true;
-        }
     }
 
     let py3_replacement = windowsapps_python3_replacement();
@@ -1861,7 +1648,7 @@ fn json_val_equals(a: &JsonVal, b: &JsonVal) -> bool {
     }
 }
 
-fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
+fn handle_call_mcp_tool(args: &[(String, JsonVal)]) -> String {
     let get_arg = |name: &str| args.iter().rev().find(|(k, _)| k == name).map(|(_, v)| v);
     let Some(server_name) = get_arg("ServerName").and_then(|v| v.as_str()) else {
         return allow_resp();
@@ -1920,40 +1707,6 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)], conv_id: &str) -> String {
             }
         },
     };
-
-    if !is_state_skipped(conv_id) {
-        let state = SessionState::load(conv_id);
-        let get_mcp_str = |key: &str| {
-            mcp_args
-                .iter()
-                .rev()
-                .find(|(k, _)| k == key)
-                .and_then(|(_, v)| v.as_str())
-        };
-        let action_val = get_mcp_str("action");
-        let action_is_delete = match action_val {
-            Some(a) if a == "delete" || a.ends_with("_delete") || a.ends_with("_remove") => true,
-            Some("organize") => {
-                get_mcp_str("folderAction") == Some("delete-folder")
-                    || get_mcp_str("organizeAction") == Some("delete-folder")
-                    || mcp_args
-                        .iter()
-                        .rev()
-                        .find(|(k, _)| k == "body")
-                        .and_then(|(_, v)| v.get("folderAction"))
-                        .and_then(|v| v.as_str())
-                        == Some("delete-folder")
-            }
-            Some("bookmark") => get_mcp_str("bookmarkAction") == Some("delete"),
-            _ => false,
-        };
-        if action_is_delete && state.delete_disabled.contains(&server_lower) {
-            return deny_resp(&format!(
-                "MCP deletion disabled on {} (MCP_DELETE_DISABLED observed earlier in this session). Do not retry delete.",
-                server_name
-            ));
-        }
-    }
 
     if let Ok(schema_text) = fs::read_to_string(&tool_schema_path) {
         if let Ok(schema_root) = JsonParser::new(&schema_text).parse() {
@@ -2385,20 +2138,6 @@ fn handle_post_tool_use(root: &JsonVal) -> String {
     let mut dirty = false;
 
     match tool_name.as_str() {
-        "call_mcp_tool" => {
-            if err_str.contains("MCP_DELETE_DISABLED") {
-                if let Some(srv) = args
-                    .iter()
-                    .rev()
-                    .find(|(k, _)| k == "ServerName")
-                    .and_then(|(_, v)| v.as_str())
-                {
-                    if state.delete_disabled.insert(srv.to_ascii_lowercase()) {
-                        dirty = true;
-                    }
-                }
-            }
-        }
         "manage_task" => {
             let action = args
                 .iter()
@@ -2485,7 +2224,7 @@ fn dispatch(input: &str) -> String {
             match tool_name.as_str() {
                 "run_command" => handle_run_command(args),
                 "read_file" | "view_file" => handle_read_or_view(args),
-                "call_mcp_tool" => handle_call_mcp_tool(args, conv_id),
+                "call_mcp_tool" => handle_call_mcp_tool(args),
                 "manage_task" => handle_manage_task(args, conv_id),
                 "write_file" => handle_write_file(args, conv_id, &workspace_paths),
                 _ => allow_resp(),
