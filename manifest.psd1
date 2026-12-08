@@ -46,7 +46,7 @@
         '.gemini/config/skills'
     )
 
-    Skills = @('pre-compact', 'writing-for-readers', 'release-suite')
+    Skills = @('release-suite')
 
     # Keep removal entries so machines that missed earlier syncs also uninstall them.
     RemovedSkills = @(
@@ -58,11 +58,13 @@
         'delegate-research'
         'engineering-review'
         'explain-with-artifacts'
+        'pre-compact'
         'project-docs'
         'prompt-engineering'
         'release-prep'
         'test-audit'
         'work-continuity'
+        'writing-for-readers'
     )
 
     RemovedPaths = @(
@@ -102,13 +104,11 @@
             'Bash(git push -f*)'
             'Bash(git push * -f*)'
             'Bash(gh pr merge *--admin*)'
-            'Bash(gh release create *)'
             'Bash(npm publish *)'
             'PowerShell(git push *--force*)'
             'PowerShell(git push -f*)'
             'PowerShell(git push * -f*)'
             'PowerShell(gh pr merge *--admin*)'
-            'PowerShell(gh release create *)'
             'PowerShell(npm publish *)'
         )
     }

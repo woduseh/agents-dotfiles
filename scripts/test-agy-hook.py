@@ -127,6 +127,7 @@ class TestAgyHookBinary(unittest.TestCase):
         self.assertIn("SessionStart", spec)
         self.assertIn("PreToolUse", spec)
         self.assertIn("PostToolUse", spec)
+        self.assertEqual(spec["PostToolUse"][0]["matcher"], "manage_task")
         self.assertEqual(spec["SessionStart"][0]["command"], "{{AGY_HOOK_EXE}}")
 
     def test_session_start_inject_steps(self) -> None:
@@ -187,10 +188,6 @@ class TestAgyHookBinary(unittest.TestCase):
             ("es.exe test_*.py", "fd -g -- 'test_*.py'"),
             ("es foo", "fd -- foo"),
             ("es.exe -n 10 *.py", "fd --max-results 10 -e py"),
-            ("Get-ChildItem -Path src -Recurse -Filter *.py", "fd -g -- '*.py' src"),
-            ("gci -r -Directory tests", "fd -t d . tests"),
-            ("Select-String -Path src -Pattern db_query", "rg -n -H -i -- db_query src"),
-            ("Select-String -SimpleMatch -Pattern '$var' test.txt", "rg -n -H -i -F -- '$var' test.txt"),
             ("npm test", "npm.cmd test"),
             ("npx eslint .", "npx.cmd eslint ."),
         ]
@@ -206,7 +203,11 @@ class TestAgyHookBinary(unittest.TestCase):
             self.assertEqual(resp["overwrite"]["CommandLine"], expected)
 
         for untouched in (
+            "Get-ChildItem -Path src -Recurse -Filter *.py",
+            "gci -r -Directory tests",
             "Get-ChildItem -Recurse | Select-Object -First 5",
+            "Select-String -Path src -Pattern db_query",
+            "Select-String -SimpleMatch -Pattern '$var' test.txt",
             "es.exe -r -s foo",
             "es.exe /ad *.py",
             "es.exe foo bar",
@@ -239,7 +240,7 @@ class TestAgyHookBinary(unittest.TestCase):
 
         rc_sq, resp_sq, _ = run_hook({
             "hookEventName": "PreToolUse",
-            "toolCall": {"id": "sq1", "name": "run_command", "args": {"CommandLine": "Select-String -Pattern 'foo\"bar' test.txt"}},
+            "toolCall": {"id": "sq1", "name": "run_command", "args": {"CommandLine": "es.exe 'foo\"bar'"}},
         })
         self.assertEqual(rc_sq, 0)
         self.assertEqual(resp_sq["decision"], "allow")
@@ -247,7 +248,7 @@ class TestAgyHookBinary(unittest.TestCase):
         prefix = "pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand "
         self.assertTrue(cmd_sq.startswith(prefix), cmd_sq)
         decoded_sq = base64.b64decode(cmd_sq[len(prefix):]).decode("utf-16-le")
-        self.assertIn("rg -n -H -i -- 'foo\"bar' test.txt", decoded_sq)
+        self.assertIn("fd -- 'foo\"bar'", decoded_sq)
 
         big_cmd = f'echo "{"a" * 12500}" && echo ok'
         rc_big, resp_big, _ = run_hook({
@@ -383,7 +384,7 @@ class TestAgyHookBinary(unittest.TestCase):
         finally:
             cleanup_hook_state(conv_id)
 
-    def test_call_mcp_tool_schema_and_uimori_guards_and_delete_latch(self) -> None:
+    def test_call_mcp_tool_schema_and_uimori_guards_without_delete_latch(self) -> None:
         conv_id = f"unit-mcp-{uuid.uuid4()}"
         try:
             rc, resp, _ = run_hook({
@@ -513,9 +514,7 @@ class TestAgyHookBinary(unittest.TestCase):
             for tname, act_args in (
                 ("resource_save", {"action": "delete"}),
                 ("settings_manage", {"action": "combination_delete"}),
-                ("settings_manage", {"action": "model_delete"}),
                 ("illustration_manage", {"action": "cut_delete"}),
-                ("context_notes", {"action": "lore_remove"}),
             ):
                 _, resp_del, _ = run_hook({
                     "hookEventName": "PreToolUse",
@@ -523,8 +522,7 @@ class TestAgyHookBinary(unittest.TestCase):
                     "stepIdx": 8,
                     "toolCall": {"id": "m8", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": tname, "Arguments": act_args}},
                 }, env=self.mcp_env)
-                self.assertEqual(resp_del["decision"], "deny", f"Expected deny for {tname} {act_args}: {resp_del}")
-                self.assertIn("MCP_DELETE_DISABLED", resp_del["reason"])
+                self.assertEqual(resp_del, {"decision": "allow"}, f"Unexpected session-wide delete latch for {tname} {act_args}: {resp_del}")
         finally:
             cleanup_hook_state(conv_id)
 
@@ -607,8 +605,8 @@ class TestTier5HookRegressions(unittest.TestCase):
                 "hookEventName": "PostToolUse",
                 "conversationId": conv_id,
                 "stepIdx": 2,
-                "toolCall": {"id": "b2", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "delete"}}},
-                "error": "MCP_DELETE_DISABLED",
+                "toolCall": {"id": "b2", "name": "manage_task", "args": {"Action": "status", "TaskId": "bom12345/task-9"}},
+                "error": "Task status: DONE",
             }).encode("utf-8")
             rc_p, resp_p, _ = run_hook(b"\xef\xbb\xbf" + post_payload, env=self.mcp_env)
             self.assertEqual(rc_p, 0)
@@ -618,7 +616,7 @@ class TestTier5HookRegressions(unittest.TestCase):
                 "hookEventName": "PreToolUse",
                 "conversationId": conv_id,
                 "stepIdx": 3,
-                "toolCall": {"id": "b3", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "delete"}}},
+                "toolCall": {"id": "b3", "name": "manage_task", "args": {"Action": "kill", "TaskId": "bom12345/task-9"}},
             }, env=self.mcp_env)
             self.assertEqual(rc_d, 0)
             self.assertEqual(resp_d["decision"], "deny")
@@ -664,7 +662,7 @@ class TestTier5HookRegressions(unittest.TestCase):
             self.assertEqual(rc_s, 0)
             self.assertEqual(resp_s, {"decision": "allow"}, f"Unexpected rewrite for {safe_cmd}: {resp_s}")
 
-    def test_t5_03_mcp_server_name_case_insensitive_guards_and_delete_latch(self) -> None:
+    def test_t5_03_mcp_server_name_case_insensitive_uimori_guards(self) -> None:
         conv_id = f"unit-case-{uuid.uuid4()}"
         try:
             for srv in ("Uimori", "UIMORI"):
@@ -683,67 +681,16 @@ class TestTier5HookRegressions(unittest.TestCase):
                     "toolCall": {"id": "c2", "name": "call_mcp_tool", "args": {"ServerName": srv, "ToolName": "code_check", "Arguments": {"action": "preset_validate", "kind": "prompt-preset"}}},
                 }, env=self.mcp_env)
                 self.assertEqual(resp_cc, {"decision": "allow", "overwrite": {"Arguments": {"action": "preset_validate"}}})
-
-            run_hook({
-                "hookEventName": "PostToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 3,
-                "toolCall": {"id": "c3", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "delete"}}},
-                "error": "MCP_DELETE_DISABLED",
-            }, env=self.mcp_env)
-            for tool_name, args_obj in (
-                ("resource_save", {"action": "delete"}),
-                ("resource_save", {"action": "organize", "folderAction": "delete-folder"}),
-                ("chat_manage", {"action": "organize", "organizeAction": "delete-folder"}),
-                ("chat_manage", {"action": "bookmark", "bookmarkAction": "delete"}),
-            ):
-                _, resp_d, _ = run_hook({
-                    "hookEventName": "PreToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 4,
-                    "toolCall": {"id": "c4", "name": "call_mcp_tool", "args": {"ServerName": "Uimori", "ToolName": tool_name, "Arguments": args_obj}},
-                }, env=self.mcp_env)
-                self.assertEqual(resp_d["decision"], "deny", f"Case/sub-action bypass on {tool_name} {args_obj}: {resp_d}")
-                self.assertIn("MCP_DELETE_DISABLED", resp_d["reason"])
-
-            for tool_name, args_obj in (
-                ("resource_save", {"action": "organize", "folderAction": "read"}),
-                ("chat_manage", {"action": "organize", "organizeAction": "read"}),
-                ("chat_manage", {"action": "bookmark", "bookmarkAction": "read"}),
-            ):
-                rc_ok, resp_ok, _ = run_hook({
-                    "hookEventName": "PreToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 5,
-                    "toolCall": {"id": "c5", "name": "call_mcp_tool", "args": {"ServerName": "Uimori", "ToolName": tool_name, "Arguments": args_obj}},
-                }, env=self.mcp_env)
-                self.assertEqual(rc_ok, 0)
-                self.assertEqual(resp_ok, {"decision": "allow"}, f"Unexpected deny for {tool_name} {args_obj}: {resp_ok}")
         finally:
             cleanup_hook_state(conv_id)
 
-    def test_t5_07_select_string_filename_pathed_es_and_assignment_heads(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="unit_sls_single_") as tmp:
-            single = pathlib.Path(tmp) / "single.txt"
-            single.write_text("alpha\nfoo bar\n", encoding="utf-8")
-            rc_s, resp_s, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "toolCall": {"id": "s1", "name": "run_command", "args": {"CommandLine": f"Select-String -Path {single} -Pattern foo"}},
-            })
-            self.assertEqual(rc_s, 0)
-            rw_cmd = resp_s["overwrite"]["CommandLine"]
-            self.assertIn(" -H ", f" {rw_cmd} ")
-            if shutil.which("rg"):
-                exec_rg = subprocess.run(
-                    ["powershell.exe", "-NoProfile", "-Command", rw_cmd],
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=10,
-                )
-                self.assertEqual(exec_rg.returncode, 0, exec_rg.stderr)
-                self.assertIn(f"{single}:2:foo bar", exec_rg.stdout)
+    def test_t5_07_pathed_es_and_assignment_heads(self) -> None:
+        rc_s, resp_s, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "s1", "name": "run_command", "args": {"CommandLine": "Select-String -Path single.txt -Pattern foo"}},
+        })
+        self.assertEqual(rc_s, 0)
+        self.assertEqual(resp_s, {"decision": "allow"})
 
         for es_cmd, expected in (
             (r"C:\Tools\es.exe *.py", "fd -e py"),

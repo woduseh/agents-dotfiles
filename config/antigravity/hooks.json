@@ -22,7 +22,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "call_mcp_tool|manage_task",
+        "matcher": "manage_task",
         "hooks": [
           {
             "type": "command",
