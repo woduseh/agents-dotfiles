@@ -25,6 +25,14 @@ pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Install -Apply
 pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 ```
 
+## Quick Start (Antigravity Remote Agents / Linux)
+
+Attaching this repository to an Antigravity Remote Agents project automatically runs [`scripts/install-remote.sh`](scripts/install-remote.sh) via [`.agents/environment.json`](.agents/environment.json) to install `~/.gemini/GEMINI.md`, shared skills, and executable `~/bin` Python helpers (`gh-ship`, `wt-init`, `uimori-oracle-sql`), skipping Windows-only shims and hooks. In remote projects that do not attach this repository, add this one-liner to the project setup script:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/scripts/install-remote.sh | bash
+```
+
 ## What Lives Here
 
 | Path | Role |
@@ -36,6 +44,7 @@ pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 | [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers launched via native `.exe` shims: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) built without `.pdb` files or `cmd.exe` quoting loss |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | Sync engine (`Check` / `Export` / `Install`), managed file map, retired skill/path cleanup lists, and rule checks |
+| [.agents/environment.json](.agents/environment.json) · [scripts/install-remote.sh](scripts/install-remote.sh) | Idempotent Antigravity Remote Agents / Linux bootstrap (`GEMINI.md`, shared skills, `~/bin` Python CLIs, and `PATH`) |
 | [evals/](evals/) | Manual routing and instruction regression seeds |
 
 ## Design Principles
