@@ -25,6 +25,14 @@ pwsh -NoProfile -File ./scripts/sync.ps1 -Mode Install -Apply
 pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 ```
 
+## 빠른 시작 (Antigravity Remote Agents / Linux)
+
+이 저장소를 Antigravity Remote Agents 프로젝트의 GitHub 리소스에 연결하면 [`.agents/environment.json`](.agents/environment.json)이 [`scripts/install-remote.sh`](scripts/install-remote.sh)를 자동 실행해 `~/.gemini/GEMINI.md`, 공용 Skill, `~/bin` Python CLI(`gh-ship`, `wt-init`, `uimori-oracle-sql`)를 설치해요(Windows 전용 네이티브 심·훅은 제외). 이 저장소가 연결되지 않은 원격 프로젝트에서는 설정 스크립트에 아래 한 줄만 넣으면 동일하게 적용돼요.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/scripts/install-remote.sh | bash
+```
+
 ## 저장소 구성
 
 | 경로 | 역할 |
@@ -36,6 +44,7 @@ pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 | [scripts/bin/](scripts/bin/) | 네이티브 `.exe` 심으로 실행되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | `.pdb` 없이 `cmd.exe` 메타문자 깨짐과 `#< CLIXML` 출력을 없애는 순수 Rust 표준 라이브러리 소스(`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | 동기화 엔진(`Check` / `Export` / `Install`), 설치 매핑, 퇴역 Skill·경로 정리 목록, 권한·훅 점검 |
+| [.agents/environment.json](.agents/environment.json) · [scripts/install-remote.sh](scripts/install-remote.sh) | Antigravity Remote Agents / Linux용 멱등 자동 설치(`GEMINI.md`, 공용 Skill, `~/bin` Python CLI, `PATH`) |
 | [evals/](evals/) | 수동 라우팅·지침 회귀 평가 시드 |
 
 ## 설계 원칙
