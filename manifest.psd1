@@ -46,7 +46,10 @@
         '.gemini/config/skills'
     )
 
-    Skills = @('release-suite')
+    Skills = @(
+        'release-suite'
+        'writing-arca-html'
+    )
 
     # Keep removal entries so machines that missed earlier syncs also uninstall them.
     RemovedSkills = @(

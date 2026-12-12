@@ -1,0 +1,4 @@
+interface:
+  display_name: "Writing Arca.live HTML"
+  short_description: "Write punchy Steam-style showcase and release HTML for Arca.live and restricted WYSIWYG editors"
+  default_prompt: "Use $writing-arca-html to craft a concise, atmospheric, paste-ready inline HTML post for Arca.live."

@@ -5,7 +5,7 @@
 Single source of truth for personal AI coding-agent instructions, shared skills, Windows CLI accelerators, and native Rust shims/hooks across Antigravity (Gemini 4 Neon/Carbon), Claude Code, and Codex.
 
 - **Multi-agent instructions**: Tailored global defaults for Antigravity ([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code ([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), and Codex ([AGENTS.md](config/codex/AGENTS.md)).
-- **High-signal shared skills**: Focused operational skill (`release-suite`) installed once and synced to `.agents/skills`, `.claude/skills`, and `.gemini/config/skills`.
+- **High-signal shared skills**: Focused operational and authoring skills (`release-suite`, `writing-arca-html`) installed once and synced to `.agents/skills`, `.claude/skills`, and `.gemini/config/skills`.
 - **Portable `~/bin` toolkit & native shims**: Worktree bootstrap (`wt-init`), race-free PR shipping (`gh-ship`), read-only Oracle DB inspection (`uimori-oracle-sql`), and zero-dependency Rust `.exe` shims (`ps-run`, `python3`, `agy-hook`).
 - **Backup-first sync & CI gate**: Preview-by-default sync (`sync.ps1`) with automatic backups, link-safe cleanup, cross-OS lint parity, and automated GitHub Actions verification ([quality.yml](.github/workflows/quality.yml)).
 
@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity global instructions and `antigravity-speedup` hook template (`{{AGY_HOOK_EXE}}`) |
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code global instructions and read-only high-stakes second-opinion subagent |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex (GPT-6.2 Astra) global instructions |
-| [skills/](skills/) | Shared operational skill: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) |
+| [skills/](skills/) | Shared skills: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) and [`writing-arca-html`](skills/writing-arca-html/SKILL.md) (inline HTML showcase and release posts for Arca.live and restricted WYSIWYG editors) |
 | [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers launched via native `.exe` shims: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) built without `.pdb` files or `cmd.exe` quoting loss |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | Sync engine (`Check` / `Export` / `Install`), managed file map, retired skill/path cleanup lists, and rule checks |
