@@ -5,7 +5,7 @@
 Antigravity(Gemini 4 Neon/Carbon), Claude Code, Codex에서 함께 쓰는 개인 전역 지침, 공용 Skill, Windows `~/bin` CLI 가속 도구, 그리고 순수 Rust 네이티브 심·훅의 단일 정본 저장소예요.
 
 - **에이전트별 전역 지침**: Antigravity([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), Codex([AGENTS.md](config/codex/AGENTS.md)) 성향에 맞춘 개인 기본값.
-- **고신호 공용 Skill**: 한 곳에서 관리해 `.agents/skills`, `.claude/skills`, `.gemini/config/skills` 3곳에 동일하게 설치하는 핵심 운영 Skill(`release-suite`).
+- **고신호 공용 Skill**: 한 곳에서 관리해 `.agents/skills`, `.claude/skills`, `.gemini/config/skills` 3곳에 동일하게 설치하는 공용 Skill(`release-suite`, `writing-arca-html`).
 - **이식 가능한 `~/bin` 도구 & 네이티브 심**: 격리 워크트리 초기화(`wt-init`), 원샷 PR·CI·스쿼시 머지(`gh-ship`), 읽기 전용 Oracle DB 조회(`uimori-oracle-sql`), 외부 의존성 없는 Rust `.exe` 심(`ps-run`, `python3`, `agy-hook`).
 - **백업 우선 동기화 & CI 게이트**: 미리보기 기본값(`sync.ps1`), 자동 백업·정션 안전 제거, PowerShell·Bash 린트 동등성, GitHub Actions 필수 검증([quality.yml](.github/workflows/quality.yml)).
 
@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity 전역 지침 및 `antigravity-speedup` 훅 템플릿(`{{AGY_HOOK_EXE}}`) |
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code 전역 지침 및 고비용 결정용 읽기 전용 `advisor` 서브에이전트 |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex(GPT-6.2 Astra) 전역 지침 |
-| [skills/](skills/) | 공용 운영 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) |
+| [skills/](skills/) | 공용 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) · [`writing-arca-html`](skills/writing-arca-html/SKILL.md)(아카라이브 등 제한형 WYSIWYG 에디터용 인라인 HTML 소개글·릴리스 포스트) |
 | [scripts/bin/](scripts/bin/) | 네이티브 `.exe` 심으로 실행되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | `.pdb` 없이 `cmd.exe` 메타문자 깨짐과 `#< CLIXML` 출력을 없애는 순수 Rust 표준 라이브러리 소스(`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
 | [scripts/sync.ps1](scripts/sync.ps1) · [manifest.psd1](manifest.psd1) | 동기화 엔진(`Check` / `Export` / `Install`), 설치 매핑, 퇴역 Skill·경로 정리 목록, 권한·훅 점검 |

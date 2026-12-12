@@ -3,8 +3,11 @@
   "cases": [
     {"query": "uifumi랑 uibeni 새 버전 릴리스 올리고 로컬 MCP 바이너리도 갱신해줘.", "expect": "release-suite", "exclude": []},
     {"query": "Cut the next Uimori release and deploy it to Oracle.", "expect": "release-suite", "exclude": []},
-    {"query": "uibeni 로컬 MCP 바이너리만 새로 빌드해서 반영해줘.", "expect": "release-suite", "exclude": []},
-    {"query": "지금 변경분 커밋하고 푸시해줘.", "expect": null, "exclude": ["release-suite"], "note": "A routine commit or push follows global instructions, not release-suite."},
+    {"query": "uibeni 로컬 MCP 바이너리만 새로 빌드해서 반영해줘.", "expect": "release-suite", "exclude": ["writing-arca-html"]},
+    {"query": "이 봇을 아카라이브 AI 채팅 채널 HTML 에디터에 공유할 수 있게 짧고 강렬한 소개글 만들어줘.", "expect": "writing-arca-html", "exclude": ["release-suite"]},
+    {"query": "우이모리 새 버전 소개글을 아카라이브 WYSIWYG 코드 보기에 붙여 넣을 인라인 HTML로 작성해줘.", "expect": "writing-arca-html", "exclude": ["release-suite"]},
+    {"query": "이 봇의 styles/background.html 런처 CSS랑 Story UI 테마 대비율을 다듬어줘.", "expect": null, "exclude": ["release-suite", "writing-arca-html"], "note": "In-bot RisuAI backgroundHTML and Uimori Story UI themes use full scoped CSS, not restricted paste-only WYSIWYG HTML."},
+    {"query": "지금 변경분 커밋하고 푸시해줘.", "expect": null, "exclude": ["release-suite", "writing-arca-html"], "note": "A routine commit or push follows global instructions, not release-suite."},
     {"query": "이번 배포 PR 본문에 영향 요약이랑 검증 결과 정리해줘.", "expect": null, "exclude": ["release-suite"], "note": "Two-layer PR/release-note formatting lives in global instructions."},
     {"query": "OrderService의 NPE를 고쳐줘.", "expect": null, "exclude": ["release-suite"], "note": "Routine bug fixes need no skill."},
     {"query": "이 함수가 무슨 일을 하는지 두 문장으로 설명해줘.", "expect": null, "exclude": ["release-suite"]}
