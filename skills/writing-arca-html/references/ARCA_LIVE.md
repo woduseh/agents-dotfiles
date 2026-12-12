@@ -25,11 +25,11 @@ Arca.live strips or overrides `background-color` on **content-bearing containers
 - **Never put `background-color` on content-bearing containers**, and **never hardcode near-white (`#e8dfc0`) or near-black (`#181715`) prose text**—when the platform strips the container background, single-polarity text vanishes against the opposite theme.
 - **Set `color: inherit` on the root wrapper, headings, and body prose** so text automatically adapts to `#e6e4df` in Dark Mode and `#222222` in Light Mode.
 - **Use borders for cards and callouts**: `border`, `border-left`, and translucent `rgba(...)` dividers hold visual structure cleanly across both themes without needing fill colors.
-- **Use empty decorative `<div>` bars for solid color accents**: Empty divs keep their `background-color` in both modes. Always include `font-size:0;line-height:0;` with `<br>` so the editor neither collapses an empty tag nor inflates `<br>` to one line-height:
+- **Use empty decorative `<div>` elements for solid color accents** (e.g., short centered rules, seal dividers, or accent bars—not necessarily full-width top/bottom stripes): Empty divs keep their `background-color` in both modes. Always include `font-size:0;line-height:0;` with `<br>` so the editor neither collapses an empty tag nor inflates `<br>` to one line-height:
   ```html
-  <div style="height:3px;width:100%;margin:0 0 2px;background-color:#a67522;font-size:0;line-height:0;"><br></div>
+  <div style="height:1px;width:56px;margin:0 auto 16px;background-color:<accent-hex>;font-size:0;line-height:0;"><br></div>
   ```
-- **Pick mid-luminance accent hues ($L \approx 0.17\text{–}0.23$)** for colored labels, stamps, and key highlights so they achieve ~3.8:1–4.6:1 contrast against **both** `#1a1b1e` and `#ffffff` simultaneously (avoid pale pastel yellows on white or deep navy/maroon on dark charcoal).
+- **Derive bespoke mid-luminance accent hues ($L \approx 0.17\text{–}0.23$) per work** (rather than reusing one default gold/red palette across posts) so colored labels, stamps, and highlights achieve ~3.8:1–4.6:1 contrast against **both** `#1a1b1e` and `#ffffff` simultaneously (avoid pale pastel yellows on white or deep navy/maroon on dark charcoal).
 
 ## 3. Images & Upload Ergonomics
 
