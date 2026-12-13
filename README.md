@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity global instructions and `antigravity-speedup` hook template (`{{AGY_HOOK_EXE}}`) |
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code global instructions and read-only high-stakes second-opinion subagent |
-| [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex (GPT-6.2 Astra) global instructions |
+| [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex (GPT-6.3 Astra) global instructions |
 | [skills/](skills/) | Shared skills: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) and [`writing-arca-html`](skills/writing-arca-html/SKILL.md) (inline HTML showcase and release posts for Arca.live and restricted WYSIWYG editors) |
 | [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers launched via native `.exe` shims: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) built without `.pdb` files or `cmd.exe` quoting loss |

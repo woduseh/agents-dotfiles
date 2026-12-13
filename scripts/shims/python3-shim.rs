@@ -1,5 +1,6 @@
 use std::env;
 use std::ffi::OsString;
+use std::fs;
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
@@ -49,11 +50,32 @@ fn extract_raw_tail() -> OsString {
     }
 }
 
-fn resolve_real_python() -> PathBuf {
-    let py315 = PathBuf::from(r"C:\Python315\python.exe");
-    if py315.is_file() {
-        return py315;
+fn find_latest_system_python() -> Option<PathBuf> {
+    let mut best: Option<(u32, PathBuf)> = None;
+    let Ok(rd) = fs::read_dir(r"C:\") else {
+        return None;
+    };
+    for ent in rd.flatten() {
+        let name = ent.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        let lower = name_str.to_ascii_lowercase();
+        let Some(digits) = lower.strip_prefix("python") else {
+            continue;
+        };
+        let Ok(ver) = digits.parse::<u32>() else {
+            continue;
+        };
+        let cand = ent.path().join("python.exe");
+        if cand.is_file() && best.as_ref().map(|(bv, _)| ver > *bv).unwrap_or(true) {
+            best = Some((ver, cand));
+        }
     }
+    best.map(|(_, p)| p)
+}
+
+fn resolve_real_python() -> PathBuf {
     let self_dir = env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_string_lossy().trim_end_matches('\\').to_ascii_lowercase()));
@@ -75,6 +97,9 @@ fn resolve_real_python() -> PathBuf {
                 return cand;
             }
         }
+    }
+    if let Some(sys_py) = find_latest_system_python() {
+        return sys_py;
     }
     PathBuf::from("python.exe")
 }

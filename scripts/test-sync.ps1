@@ -139,6 +139,19 @@ if ($IsWindows -and $manifest.ContainsKey('AntigravityHooks')) {
     Remove-Item -LiteralPath $hooksPath
     Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput '[HOOK-CONFIG-MISSING]'
     Write-Fixture $hooksPath $hooksText
+
+    # Verify native shim staleness check catches missing and outdated binaries
+    $shimSrc = Join-Path $fixtureRepo 'scripts/shims/agy-hook.rs'
+    Write-Fixture $shimSrc '// shim src'
+    Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput '[SHIM-STALE] bin/agy-hook.exe (missing)'
+    $fakeExe = Join-Path $fixtureHome 'bin/agy-hook.exe'
+    Write-Fixture $fakeExe 'old-bin'
+    (Get-Item -LiteralPath $fakeExe).LastWriteTimeUtc = (Get-Item -LiteralPath $shimSrc).LastWriteTimeUtc.AddSeconds(-30)
+    Invoke-Sync Check -ExpectedExit 1 -ExpectedOutput '[SHIM-STALE] bin/agy-hook.exe (older than scripts/shims/agy-hook.rs)'
+    (Get-Item -LiteralPath $fakeExe).LastWriteTimeUtc = (Get-Item -LiteralPath $shimSrc).LastWriteTimeUtc.AddSeconds(30)
+    Invoke-Sync Check -ExpectedOutput '[OK] Native shims'
+    Remove-Item -LiteralPath (Join-Path $fixtureRepo 'scripts/shims') -Recurse -Force
+    Remove-Item -LiteralPath $fakeExe -Force
 }
 Invoke-Sync Check -ExpectedOutput '[SKIP] Git hook'
 & git -C $fixtureRepo init --quiet

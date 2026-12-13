@@ -481,6 +481,37 @@ fn is_state_skipped(conv_id: &str) -> bool {
     conv_id.is_empty() || conv_id == "11111111-1111-1111-1111-111111111111"
 }
 
+fn prune_stale_state_files(max_remove: usize) {
+    let dir = state_dir();
+    let Ok(rd) = fs::read_dir(&dir) else {
+        return;
+    };
+    let now = SystemTime::now();
+    let mut cleaned = 0usize;
+    for ent in rd.flatten() {
+        if cleaned >= max_remove {
+            break;
+        }
+        let p = ent.path();
+        let is_tsv = p.extension().and_then(|e| e.to_str()) == Some("tsv");
+        if !is_tsv {
+            continue;
+        }
+        if let Ok(meta) = ent.metadata() {
+            if let Ok(modified) = meta.modified() {
+                if now
+                    .duration_since(modified)
+                    .map(|d| d.as_secs() > 7 * 86_400)
+                    .unwrap_or(false)
+                {
+                    let _ = fs::remove_file(&p);
+                    cleaned += 1;
+                }
+            }
+        }
+    }
+}
+
 struct SessionState {
     dead_tasks: HashSet<String>,
 }
@@ -520,6 +551,7 @@ impl SessionState {
         if fs::create_dir_all(&dir).is_err() {
             return;
         }
+        prune_stale_state_files(32);
         let path = dir.join(format!("{}.tsv", sanitize_id(conv_id)));
         let mut out = String::new();
         for k in &self.dead_tasks {
@@ -719,54 +751,96 @@ fn is_piped_to_ps_shell(cmd: &str, after_here_string: usize) -> bool {
     )
 }
 
-fn has_ps51_broken_python_inline(cmd: &str) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InlineScriptIssue {
+    None,
+    EscapedDoubleQuote,
+    NeedsPwsh,
+}
+
+fn classify_inline_script_cmd(cmd: &str) -> InlineScriptIssue {
     let (head, tail) = split_head_and_tail(cmd);
     let head_base = head_basename_lower(head);
-    if !matches!(
-        head_base.as_str(),
-        "python" | "python.exe" | "python3" | "python3.exe"
-    ) {
-        return false;
-    }
+    let target_flags: &[&str] = match head_base.as_str() {
+        "python" | "python.exe" | "python3" | "python3.exe" => &["-c"],
+        "node" | "node.exe" => &["-e", "--eval"],
+        _ => return InlineScriptIssue::None,
+    };
     let mut rest = tail.trim_start();
     loop {
-        if let Some(after) = rest.strip_prefix("-c") {
-            if after.is_empty() || after.starts_with(|c: char| c.is_ascii_whitespace()) {
-                rest = after.trim_start();
-                break;
+        let mut matched_flag = None;
+        for &flag in target_flags {
+            if let Some(after) = rest.strip_prefix(flag) {
+                if after.is_empty() || after.starts_with(|c: char| c.is_ascii_whitespace()) {
+                    matched_flag = Some(after.trim_start());
+                    break;
+                }
+                return InlineScriptIssue::None;
             }
-            return false;
+        }
+        if let Some(after) = matched_flag {
+            rest = after;
+            break;
         }
         if rest.starts_with('-') {
             let Some(ws) = rest.find(|c: char| c.is_ascii_whitespace()) else {
-                return false;
+                return InlineScriptIssue::None;
             };
             rest = rest[ws..].trim_start();
             continue;
         }
-        return false;
+        return InlineScriptIssue::None;
+    }
+    if let Some(sq_body) = rest.strip_prefix('\'') {
+        // PS 5.1 strips inner double quotes and mangles newlines in single-quoted args passed to native python/node.
+        let bytes = sq_body.as_bytes();
+        let mut i = 0usize;
+        while i < bytes.len() {
+            if bytes[i] == b'\'' {
+                if bytes.get(i + 1) == Some(&b'\'') {
+                    i += 2;
+                    continue;
+                }
+                return InlineScriptIssue::None;
+            }
+            if bytes[i] == b'"' || bytes[i] == b'\n' {
+                return InlineScriptIssue::NeedsPwsh;
+            }
+            i += 1;
+        }
+        return InlineScriptIssue::None;
     }
     if !rest.starts_with('"') {
-        return false;
+        return InlineScriptIssue::None;
     }
     let bytes = rest.as_bytes();
     let mut i = 1usize;
+    let mut has_nl = false;
     while i < bytes.len() {
         match bytes[i] {
-            b'\n' => return true,
-            b'\\' if bytes.get(i + 1) == Some(&b'"') => return true,
+            b'\\' if bytes.get(i + 1) == Some(&b'"') => {
+                return InlineScriptIssue::EscapedDoubleQuote;
+            }
+            b'\n' => {
+                has_nl = true;
+                i += 1;
+            }
             b'`' => i += if i + 1 < bytes.len() { 2 } else { 1 },
             b'"' => {
                 if bytes.get(i + 1) == Some(&b'"') {
                     i += 2;
                 } else {
-                    return false;
+                    break;
                 }
             }
             _ => i += 1,
         }
     }
-    false
+    if has_nl {
+        InlineScriptIssue::NeedsPwsh
+    } else {
+        InlineScriptIssue::None
+    }
 }
 
 fn write_temp_pwsh_script(payload: &str) -> Option<PathBuf> {
@@ -858,28 +932,47 @@ fn rg_flag_takes_value(flag: &str) -> bool {
     )
 }
 
-fn find_rg_unexpanded_glob_path(cmd: &str) -> Option<String> {
-    let toks = parse_simple_tokens(cmd)?;
+enum RgGlobAction {
+    Allow,
+    Rewrite(String),
+    Deny(String),
+}
+
+fn inspect_rg_glob(cmd: &str) -> RgGlobAction {
+    let Some(toks) = parse_simple_tokens(cmd) else {
+        return RgGlobAction::Allow;
+    };
     if toks.len() < 2 {
-        return None;
+        return RgGlobAction::Allow;
     }
     let head = head_basename_lower(&toks[0]);
     if head != "rg" && head != "rg.exe" {
-        return None;
+        return RgGlobAction::Allow;
     }
     let mut has_explicit_pattern = false;
+    let mut has_existing_glob = false;
     let mut after_double_dash = false;
-    let mut positionals: Vec<&str> = Vec::new();
+    let mut positional_indices: Vec<usize> = Vec::new();
     let mut i = 1usize;
     while i < toks.len() {
         let t = toks[i].as_str();
         if after_double_dash {
-            positionals.push(t);
+            positional_indices.push(i);
             i += 1;
             continue;
         }
         if t == "--" {
             after_double_dash = true;
+            i += 1;
+            continue;
+        }
+        if t == "-g" || t == "--glob" || t == "--iglob" {
+            has_existing_glob = true;
+            i += 2;
+            continue;
+        }
+        if (t.starts_with("-g") && t.len() > 2) || t.starts_with("--glob=") || t.starts_with("--iglob=") {
+            has_existing_glob = true;
             i += 1;
             continue;
         }
@@ -901,16 +994,314 @@ fn find_rg_unexpanded_glob_path(cmd: &str) -> Option<String> {
             }
             continue;
         }
-        positionals.push(t);
+        positional_indices.push(i);
         i += 1;
     }
     let path_start = if has_explicit_pattern { 0 } else { 1 };
-    for &p in positionals.iter().skip(path_start) {
-        if p.contains('*') || p.contains('?') {
-            return Some(p.to_string());
+    if positional_indices.len() <= path_start {
+        return RgGlobAction::Allow;
+    }
+    let path_indices = &positional_indices[path_start..];
+    let first_glob = path_indices
+        .iter()
+        .copied()
+        .find(|&idx| toks[idx].contains('*') || toks[idx].contains('?'));
+    let Some(glob_idx) = first_glob else {
+        return RgGlobAction::Allow;
+    };
+    let glob_path = &toks[glob_idx];
+
+    if !has_existing_glob
+        && path_indices.len() == 1
+        && !glob_path.chars().any(|c| (c as u32) < 0x20)
+    {
+        let (dir_part, file_glob) = match glob_path.rfind(['/', '\\']) {
+            Some(sep) => (&glob_path[..sep], &glob_path[sep + 1..]),
+            None => (".", glob_path.as_str()),
+        };
+        let dir_clean = !dir_part.is_empty()
+            && !dir_part.ends_with(':')
+            && !dir_part.contains('*')
+            && !dir_part.contains('?');
+        let file_clean = !file_glob.is_empty() && (file_glob.contains('*') || file_glob.contains('?'));
+        if dir_clean && file_clean {
+            let mut rebuilt = Vec::with_capacity(toks.len() + 2);
+            rebuilt.push(quote_cli_arg(&toks[0]));
+            rebuilt.push("-g".to_string());
+            rebuilt.push(quote_cli_arg(file_glob));
+            for (idx, tok) in toks.iter().enumerate().skip(1) {
+                if idx == glob_idx {
+                    rebuilt.push(quote_cli_arg(dir_part));
+                } else {
+                    rebuilt.push(quote_cli_arg(tok));
+                }
+            }
+            return RgGlobAction::Rewrite(rebuilt.join(" "));
         }
     }
-    None
+
+    RgGlobAction::Deny(glob_path.clone())
+}
+
+fn has_ps51_broken_pwsh_command(cmd: &str) -> bool {
+    let (head, tail) = split_head_and_tail(cmd);
+    let head_base = head_basename_lower(head);
+    if !matches!(head_base.as_str(), "pwsh" | "pwsh.exe") {
+        return false;
+    }
+    let mut rest = tail.trim_start();
+    while !rest.is_empty() {
+        if !rest.starts_with('-') {
+            return false;
+        }
+        let tok_end = rest
+            .find(|c: char| c.is_ascii_whitespace())
+            .unwrap_or(rest.len());
+        let flag_low = rest[..tok_end].to_ascii_lowercase();
+        rest = rest[tok_end..].trim_start();
+        if matches!(flag_low.as_str(), "-c" | "-command") {
+            if let Some(sq_body) = rest.strip_prefix('\'') {
+                let bytes = sq_body.as_bytes();
+                let mut i = 0usize;
+                while i < bytes.len() {
+                    if bytes[i] == b'\'' {
+                        if bytes.get(i + 1) == Some(&b'\'') {
+                            i += 2;
+                            continue;
+                        }
+                        return false;
+                    }
+                    if bytes[i] == b'"' {
+                        return true;
+                    }
+                    i += 1;
+                }
+                return false;
+            }
+            if let Some(dq_body) = rest.strip_prefix('"') {
+                let bytes = dq_body.as_bytes();
+                let mut i = 0usize;
+                while i < bytes.len() {
+                    match bytes[i] {
+                        b'\\' if bytes.get(i + 1) == Some(&b'"') => return true,
+                        b'`' if bytes.get(i + 1) == Some(&b'"') => return true,
+                        b'`' => i += if i + 1 < bytes.len() { 2 } else { 1 },
+                        b'"' => {
+                            if bytes.get(i + 1) == Some(&b'"') {
+                                return true;
+                            }
+                            return false;
+                        }
+                        _ => i += 1,
+                    }
+                }
+                return false;
+            }
+            return false;
+        }
+        if matches!(
+            flag_low.as_str(),
+            "-e" | "-ec" | "-enc" | "-encodedcommand" | "-f" | "-file"
+        ) {
+            return false;
+        }
+        if matches!(
+            flag_low.as_str(),
+            "-executionpolicy"
+                | "-ep"
+                | "-outputformat"
+                | "-of"
+                | "-inputformat"
+                | "-if"
+                | "-workingdirectory"
+                | "-wd"
+                | "-windowstyle"
+                | "-w"
+                | "-settingsfile"
+                | "-configurationname"
+                | "-configurationfile"
+                | "-custompipename"
+        ) {
+            if rest.starts_with('"') || rest.starts_with('\'') {
+                let q = rest.as_bytes()[0] as char;
+                if let Some(end) = rest[1..].find(q) {
+                    rest = rest[end + 2..].trim_start();
+                    continue;
+                }
+                return false;
+            }
+            let val_end = rest
+                .find(|c: char| c.is_ascii_whitespace())
+                .unwrap_or(rest.len());
+            rest = rest[val_end..].trim_start();
+        }
+    }
+    false
+}
+
+fn has_unquoted_ps7_syntax(cmd: &str) -> bool {
+    let bytes = cmd.as_bytes();
+    let mut i = 0usize;
+    let mut in_sq = false;
+    let mut in_dq = false;
+    let mut saw_foreach = false;
+    let mut saw_parallel_flag = false;
+    let mut after_pipe = false;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_sq {
+            if b == b'\'' {
+                if bytes.get(i + 1) == Some(&b'\'') {
+                    i += 2;
+                    continue;
+                }
+                in_sq = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_dq {
+            if b == b'`' {
+                i += if i + 1 < bytes.len() { 2 } else { 1 };
+                continue;
+            }
+            if b == b'"' {
+                if bytes.get(i + 1) == Some(&b'"') {
+                    i += 2;
+                    continue;
+                }
+                in_dq = false;
+            }
+            i += 1;
+            continue;
+        }
+        if let Some((q, body_start)) = try_here_string_open(bytes, i) {
+            i = consume_here_string(bytes, body_start, q);
+            after_pipe = false;
+            continue;
+        }
+        if is_ps_comment_start(bytes, i) {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        match b {
+            b'`' => {
+                i += if i + 1 < bytes.len() { 2 } else { 1 };
+                after_pipe = false;
+            }
+            b'\'' => {
+                in_sq = true;
+                after_pipe = false;
+                i += 1;
+            }
+            b'"' => {
+                in_dq = true;
+                after_pipe = false;
+                i += 1;
+            }
+            b'|' => {
+                after_pipe = bytes.get(i + 1) != Some(&b'|');
+                i += if bytes.get(i + 1) == Some(&b'|') { 2 } else { 1 };
+            }
+            b' ' | b'\t' | b'\r' | b'\n' => {
+                i += 1;
+            }
+            b'?' if bytes.get(i + 1) == Some(&b'?') => {
+                if bytes.get(i + 2) == Some(&b'=') {
+                    return true;
+                }
+                let prev_ok = i == 0
+                    || matches!(
+                        bytes[i - 1],
+                        b' ' | b'\t' | b'\r' | b'\n' | b'(' | b';' | b'='
+                    );
+                let next_ok = i + 2 >= bytes.len()
+                    || matches!(
+                        bytes[i + 2],
+                        b' ' | b'\t' | b'\r' | b'\n' | b')' | b';'
+                    );
+                if prev_ok && next_ok {
+                    return true;
+                }
+                after_pipe = false;
+                i += 2;
+            }
+            b'?' if matches!(bytes.get(i + 1), Some(b'.' | b'[')) => {
+                if i > 0 {
+                    let prev = bytes[i - 1];
+                    if prev == b')' || prev == b'}' {
+                        return true;
+                    }
+                    if prev.is_ascii_alphanumeric() || prev == b'_' {
+                        let mut k = i - 1;
+                        while k > 0
+                            && (bytes[k - 1].is_ascii_alphanumeric()
+                                || bytes[k - 1] == b'_'
+                                || bytes[k - 1] == b':')
+                        {
+                            k -= 1;
+                        }
+                        if k > 0 && bytes[k - 1] == b'$' {
+                            return true;
+                        }
+                    }
+                }
+                after_pipe = false;
+                i += 2;
+            }
+            b'%' if after_pipe => {
+                let next_ws = i + 1 >= bytes.len()
+                    || matches!(bytes[i + 1], b' ' | b'\t' | b'\r' | b'\n' | b'{');
+                if next_ws {
+                    saw_foreach = true;
+                }
+                after_pipe = false;
+                i += 1;
+            }
+            b'-' if i == 0
+                || matches!(
+                    bytes[i - 1],
+                    b' ' | b'\t' | b'\r' | b'\n' | b'(' | b';' | b'|'
+                ) =>
+            {
+                let start = i;
+                while i < bytes.len()
+                    && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'-' || bytes[i] == b'_')
+                {
+                    i += 1;
+                }
+                let tok = &cmd[start..i];
+                if tok.eq_ignore_ascii_case("-AsHashtable") {
+                    return true;
+                }
+                if tok.eq_ignore_ascii_case("-Parallel") {
+                    saw_parallel_flag = true;
+                }
+                after_pipe = false;
+            }
+            c if c.is_ascii_alphabetic() => {
+                let start = i;
+                while i < bytes.len()
+                    && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'-' || bytes[i] == b'_')
+                {
+                    i += 1;
+                }
+                let tok = &cmd[start..i];
+                if tok.eq_ignore_ascii_case("ForEach-Object") {
+                    saw_foreach = true;
+                }
+                after_pipe = false;
+            }
+            _ => {
+                after_pipe = false;
+                i += 1;
+            }
+        }
+    }
+    saw_foreach && saw_parallel_flag
 }
 
 fn has_unquoted_and_or(cmd: &str) -> bool {
@@ -1504,33 +1895,48 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
     if raw_cmd.trim().is_empty() {
         return allow_resp();
     }
+    let is_daemon = args
+        .iter()
+        .rev()
+        .find(|(k, _)| k == "IsDaemon")
+        .and_then(|(_, v)| v.as_bool())
+        == Some(true);
 
     if has_unquoted_heredoc(raw_cmd) {
         return deny_resp(
-            "PowerShell 5.1 does not support bash heredocs (<<EOF). Use PowerShell @'...'@ piped to python/node, or ps-run --stdin.",
+            "PowerShell does not support bash heredocs (<<EOF). Use PowerShell @'...'@ piped to python3/node, or ps-run --stdin.",
         );
     }
 
-    if has_ps51_broken_python_inline(raw_cmd) {
+    let inline_issue = classify_inline_script_cmd(raw_cmd);
+    if inline_issue == InlineScriptIssue::EscapedDoubleQuote {
         return deny_resp(
-            "PowerShell 5.1 mangles multiline or \\\"-escaped python -c strings. Pipe via @' ... '@ | python3 - instead.",
+            "PowerShell uses backtick ` (not \\) to escape quotes; \\\" breaks inline python -c / node -e strings. Pipe via @' ... '@ | python3 - (or node -) instead.",
         );
-    }
-
-    if let Some(glob_path) = find_rg_unexpanded_glob_path(raw_cmd) {
-        return deny_resp(&format!(
-            "PowerShell does not expand wildcards in rg path argument '{}' (causes os error 123). Use -g '<glob>' with a directory path instead, e.g. rg -g 'pricing*' <pattern> tests/.",
-            glob_path
-        ));
     }
 
     let mut cur = raw_cmd.to_string();
-    let (head, _) = split_head_and_tail(raw_cmd);
-    let head_base = head_basename_lower(head);
     let mut native_rewritten = false;
 
+    match inspect_rg_glob(&cur) {
+        RgGlobAction::Allow => {}
+        RgGlobAction::Rewrite(rewritten) => {
+            cur = rewritten;
+            native_rewritten = true;
+        }
+        RgGlobAction::Deny(glob_path) => {
+            return deny_resp(&format!(
+                "PowerShell does not expand wildcards in rg path argument '{}' (causes os error 123). Use -g '<glob>' with a directory path instead, e.g. rg -g 'pricing*' <pattern> tests/.",
+                glob_path
+            ));
+        }
+    }
+
+    let (head, _) = split_head_and_tail(&cur);
+    let head_base = head_basename_lower(head);
+
     if head_base == "es" || head_base == "es.exe" {
-        if let Some(rewritten) = try_rewrite_es(raw_cmd) {
+        if let Some(rewritten) = try_rewrite_es(&cur) {
             cur = rewritten;
             native_rewritten = true;
         }
@@ -1545,19 +1951,26 @@ fn handle_run_command(args: &[(String, JsonVal)]) -> String {
         cur_head_base.as_str(),
         "pwsh" | "pwsh.exe" | "ps-run" | "ps-run.exe" | "cmd" | "cmd.exe"
     );
-    let needs_pwsh = has_unquoted_and_or(&cur)
-        || (!is_ps51_exempt_head && native_rewritten && cur.contains('"'));
+    let must_pwsh = has_unquoted_and_or(&cur) || has_unquoted_ps7_syntax(&cur);
+    let smart_pwsh = !is_daemon
+        && (inline_issue == InlineScriptIssue::NeedsPwsh
+            || has_ps51_broken_pwsh_command(&cur)
+            || (!is_ps51_exempt_head && native_rewritten && cur.contains('"')));
 
-    if needs_pwsh {
-        let preamble = "[Console]::InputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$env:PYTHONUTF8='1';$env:PYTHONIOENCODING='utf-8';";
-        let payload = format!("{}\n{}", preamble, cur);
+    if must_pwsh || smart_pwsh {
+        let preamble = "$OutputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::InputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$env:PYTHONUTF8='1';$env:PYTHONIOENCODING='utf-8';";
+        let trailer = "if (-not $?) { exit $(if ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }) }";
+        let payload = format!("{}\n{}\n{}", preamble, cur, trailer);
         let b64 = encode_utf16le_base64(&payload);
-        let candidate = format!("pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand {}", b64);
+        let candidate = format!(
+            "pwsh -NoProfile -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand {}; exit $(if ($LASTEXITCODE) {{ $LASTEXITCODE }} elseif (-not $?) {{ 1 }} else {{ 0 }})",
+            b64
+        );
         if candidate.len() >= 28_000 {
             if let Some(tmp_path) = write_temp_pwsh_script(&payload) {
                 let escaped = tmp_path.to_string_lossy().replace('\'', "''");
                 cur = format!(
-                    "pwsh -NoProfile -ExecutionPolicy Bypass -Command \"try {{ & '{}' }} finally {{ Remove-Item -LiteralPath '{}' -Force -ErrorAction SilentlyContinue }}\"",
+                    "$__ec=0; try {{ pwsh -NoProfile -ExecutionPolicy Bypass -OutputFormat Text -File '{}'; $__ec = if ($LASTEXITCODE) {{ $LASTEXITCODE }} elseif (-not $?) {{ 1 }} else {{ 0 }} }} finally {{ Remove-Item -LiteralPath '{}' -Force -ErrorAction SilentlyContinue }}; exit $__ec",
                     escaped, escaped
                 );
             } else {
@@ -1693,8 +2106,6 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)]) -> String {
         ));
     }
 
-    let server_lower = server_name.to_ascii_lowercase();
-
     let mcp_args: &[(String, JsonVal)] = match get_arg("Arguments") {
         Some(JsonVal::Null) | None => &[],
         Some(v) => match v.as_object() {
@@ -1782,183 +2193,7 @@ fn handle_call_mcp_tool(args: &[(String, JsonVal)]) -> String {
         }
     }
 
-    if server_lower == "uimori" {
-        let get_mcp_arg = |k: &str| {
-            mcp_args
-                .iter()
-                .rev()
-                .find(|(ak, _)| ak == k)
-                .map(|(_, v)| v)
-        };
-        let action = get_mcp_arg("action").and_then(|v| v.as_str());
-        if tool_name == "code_check" && action == Some("preset_validate") {
-            let has_extra = mcp_args
-                .iter()
-                .any(|(k, _)| !matches!(k.as_str(), "action" | "id" | "offset" | "limit"));
-            if has_extra {
-                let cleaned: Vec<(String, JsonVal)> = mcp_args
-                    .iter()
-                    .filter(|(k, _)| matches!(k.as_str(), "action" | "id" | "offset" | "limit"))
-                    .cloned()
-                    .collect();
-                return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
-            }
-        } else if tool_name == "resource_read" {
-            if matches!(action, Some("list" | "guide")) {
-                let kind = get_mcp_arg("kind").and_then(|v| v.as_str()).unwrap_or("");
-                let allowed = if action == Some("list") {
-                    matches!(kind, "theme" | "illustration-preset" | "image")
-                } else {
-                    matches!(kind, "theme" | "illustration-preset")
-                };
-                if !allowed {
-                    let hint = if action == Some("list") {
-                        " Use db_query on agent_resources(id, revision, kind, category, title, description, document) to search bots/modules/personas/prompts."
-                    } else {
-                        ""
-                    };
-                    return deny_resp(&format!(
-                        "uimori resource_read(action='{}') requires kind in theme|illustration-preset{}.{}",
-                        action.unwrap_or(""),
-                        if action == Some("list") { "|image" } else { "" },
-                        hint
-                    ));
-                }
-            }
-            if get_mcp_arg("includeBodies").and_then(|v| v.as_bool()) == Some(true) {
-                let kind_ok =
-                    get_mcp_arg("kind").and_then(|v| v.as_str()) == Some("prompt-preset");
-                let path_ok = get_mcp_arg("path").and_then(|v| v.as_str())
-                    == Some("/program/nativeRisuPreset/preset/promptTemplate");
-                let has_paths = get_mcp_arg("paths").is_some();
-                if !kind_ok || !path_ok || has_paths {
-                    return deny_resp(
-                        "uimori resource_read(includeBodies=true) requires kind='prompt-preset', path='/program/nativeRisuPreset/preset/promptTemplate', and no 'paths'.",
-                    );
-                }
-            }
-        } else if tool_name == "settings_manage" && action == Some("read") {
-            let scope = get_mcp_arg("scope").and_then(|v| v.as_str());
-            if scope == Some("chat") && get_mcp_arg("chatId").is_none() {
-                return deny_resp(
-                    "uimori settings_manage(action='read') for a chat requires 'chatId' (omit 'scope').",
-                );
-            }
-            let has_extra = mcp_args
-                .iter()
-                .any(|(k, _)| !matches!(k.as_str(), "action" | "chatId"));
-            if has_extra {
-                let cleaned: Vec<(String, JsonVal)> = mcp_args
-                    .iter()
-                    .filter(|(k, _)| matches!(k.as_str(), "action" | "chatId"))
-                    .cloned()
-                    .collect();
-                return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
-            }
-        } else if tool_name == "settings_manage" && action == Some("theme_select") {
-            if get_mcp_arg("expectedRevision").is_some() {
-                let cleaned: Vec<(String, JsonVal)> = mcp_args
-                    .iter()
-                    .filter(|(k, _)| k != "expectedRevision")
-                    .cloned()
-                    .collect();
-                return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
-            }
-        } else if tool_name == "resource_save" && action == Some("save") {
-            let has_top_title = get_mcp_arg("title").is_some();
-            let has_top_desc = get_mcp_arg("description").is_some();
-            if has_top_title || has_top_desc {
-                let model = get_mcp_arg("model");
-                let title_in_model = !has_top_title || model.and_then(|m| m.get("title")).is_some();
-                let desc_in_model = !has_top_desc || model.and_then(|m| m.get("description")).is_some();
-                if title_in_model && desc_in_model {
-                    let cleaned: Vec<(String, JsonVal)> = mcp_args
-                        .iter()
-                        .filter(|(k, _)| k != "title" && k != "description")
-                        .cloned()
-                        .collect();
-                    return overwrite_resp(args, vec![("Arguments".to_string(), JsonVal::Object(cleaned))]);
-                }
-                return deny_resp(
-                    "uimori resource_save(action='save') does not accept top-level 'title'/'description'; place them inside 'model'.",
-                );
-            }
-        } else if tool_name == "db_query" {
-            if let Some(sql) = get_mcp_arg("sql").and_then(|v| v.as_str()) {
-                let unquoted = strip_sql_single_quoted(&sql.to_ascii_lowercase());
-                let mentions_resources = contains_sql_ident(&unquoted, "agent_resources");
-                let mentions_other_view = [
-                    "agent_chats",
-                    "agent_messages",
-                    "agent_translations",
-                    "agent_outline",
-                    "agent_notes",
-                    "agent_bookmarks",
-                    "agent_world_state",
-                    "agent_variables",
-                    "agent_illustrations",
-                    "agent_themes",
-                    "agent_usage",
-                    "agent_helper_inputs",
-                ]
-                .iter()
-                .any(|v| contains_sql_ident(&unquoted, v));
-                if mentions_resources
-                    && !mentions_other_view
-                    && (contains_sql_ident(&unquoted, "updated_at")
-                        || contains_sql_ident(&unquoted, "created_at"))
-                {
-                    return deny_resp(
-                        "uimori db_query: agent_resources has no created_at/updated_at column. Columns: (id, revision, kind, category, title, description, document).",
-                    );
-                }
-            }
-        }
-    }
-
     allow_resp()
-}
-
-fn strip_sql_single_quoted(sql: &str) -> String {
-    let mut out = String::with_capacity(sql.len());
-    let mut chars = sql.chars().peekable();
-    let mut in_sq = false;
-    while let Some(ch) = chars.next() {
-        if in_sq {
-            if ch == '\'' {
-                if chars.peek() == Some(&'\'') {
-                    chars.next();
-                } else {
-                    in_sq = false;
-                    out.push(' ');
-                }
-            }
-        } else if ch == '\'' {
-            in_sq = true;
-            out.push(' ');
-        } else {
-            out.push(ch);
-        }
-    }
-    out
-}
-
-fn contains_sql_ident(sql_lower: &str, ident: &str) -> bool {
-    let bytes = sql_lower.as_bytes();
-    let needle = ident.as_bytes();
-    let is_ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let mut start = 0usize;
-    while let Some(rel) = sql_lower[start..].find(ident) {
-        let idx = start + rel;
-        let end = idx + needle.len();
-        let left_ok = idx == 0 || !is_ident_char(bytes[idx - 1]);
-        let right_ok = end == bytes.len() || !is_ident_char(bytes[end]);
-        if left_ok && right_ok {
-            return true;
-        }
-        start = idx + 1;
-    }
-    false
 }
 
 fn find_sqlite3_exe() -> Option<PathBuf> {
@@ -2183,19 +2418,28 @@ fn dispatch(input: &str) -> String {
         .unwrap_or("");
 
     match event {
-        "SessionStart" => to_json_string(&JsonVal::Object(vec![(
-            "injectSteps".to_string(),
-            JsonVal::Array(vec![JsonVal::Object(vec![(
-                "systemMessage".to_string(),
-                JsonVal::Object(vec![(
+        "SessionStart" => {
+            let conv_id = root
+                .get("conversationId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if !is_state_skipped(conv_id) {
+                prune_stale_state_files(64);
+            }
+            to_json_string(&JsonVal::Object(vec![(
+                "injectSteps".to_string(),
+                JsonVal::Array(vec![JsonVal::Object(vec![(
                     "systemMessage".to_string(),
-                    JsonVal::String(
-                        "[Runtime] rg/fd/sqlite3/python3(3.15) active on PATH. run_command uses PS 5.1 (use ps-run for &&/||/UTF-8/PS7)."
-                            .to_string(),
-                    ),
-                )]),
-            )])]),
-        )])),
+                    JsonVal::Object(vec![(
+                        "systemMessage".to_string(),
+                        JsonVal::String(
+                            "[Runtime] rg/fd/sqlite3/python3 on PATH. run_command host=PS 5.1 (UTF-8); agy-hook auto-upgrades &&/||, PS7 ops, multiline python -c/node -e, and quoted pwsh -Command to pwsh (ps-run --stdin for full PS7 scripts)."
+                                .to_string(),
+                        ),
+                    )]),
+                )])]),
+            )]))
+        }
         "PreToolUse" => {
             let conv_id = root
                 .get("conversationId")

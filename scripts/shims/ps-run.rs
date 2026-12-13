@@ -6,8 +6,43 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, exit};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const PREAMBLE: &str = "[Console]::InputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$env:PYTHONUTF8='1';$env:PYTHONIOENCODING='utf-8';";
+const PREAMBLE: &str = "$OutputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::InputEncoding=[System.Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$env:PYTHONUTF8='1';$env:PYTHONIOENCODING='utf-8';";
+const TRAILER: &str = "if (-not $?) { exit $(if ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }) }";
 const MAX_ENCODED_CMD_CHARS: usize = 24_000;
+
+fn prune_stale_temp_scripts(dir: &Path) {
+    let Ok(rd) = fs::read_dir(dir) else {
+        return;
+    };
+    let now = SystemTime::now();
+    let mut cleaned = 0usize;
+    for ent in rd.flatten() {
+        if cleaned >= 16 {
+            break;
+        }
+        let p = ent.path();
+        let is_ours = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.starts_with("ps-run-") && n.ends_with(".ps1"))
+            .unwrap_or(false);
+        if !is_ours {
+            continue;
+        }
+        if let Ok(meta) = ent.metadata() {
+            if let Ok(modified) = meta.modified() {
+                if now
+                    .duration_since(modified)
+                    .map(|d| d.as_secs() > 3600)
+                    .unwrap_or(false)
+                {
+                    let _ = fs::remove_file(&p);
+                    cleaned += 1;
+                }
+            }
+        }
+    }
+}
 
 fn find_on_path(name: &str) -> Option<PathBuf> {
     let path_var = env::var_os("PATH")?;
@@ -194,7 +229,7 @@ fn main() {
         exit(2);
     }
 
-    let payload = format!("{PREAMBLE}\n{cleaned}");
+    let payload = format!("{PREAMBLE}\n{cleaned}\n{TRAILER}");
     let utf16le: Vec<u8> = payload
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
@@ -221,11 +256,13 @@ fn main() {
         run_pwsh(&mut cmd);
     }
 
+    let tmp_dir = env::temp_dir();
+    prune_stale_temp_scripts(&tmp_dir);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let tmp_path = env::temp_dir().join(format!("ps-run-{}-{}.ps1", std::process::id(), nanos));
+    let tmp_path = tmp_dir.join(format!("ps-run-{}-{}.ps1", std::process::id(), nanos));
     let mut bytes = Vec::with_capacity(payload.len() + 3);
     bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
     bytes.extend_from_slice(payload.as_bytes());
