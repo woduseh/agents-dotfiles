@@ -77,7 +77,11 @@ def _detach_and_remove_worktree(wt: Path, main_repo: Path) -> tuple[str | None, 
 def _run_rebase_verification(wt: Path, verify_cmd: str) -> None:
     if verify_cmd:
         if os.name == "nt":
-            _run(["cmd.exe", "/d", "/s", "/c", verify_cmd], cwd=wt)
+            pwsh = shutil.which("pwsh")
+            if pwsh:
+                _run([pwsh, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", verify_cmd], cwd=wt)
+            else:
+                _run(["cmd.exe", "/d", "/s", "/c", verify_cmd], cwd=wt)
         else:
             _run(["sh", "-c", verify_cmd], cwd=wt)
         return

@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity 전역 지침 및 `antigravity-speedup` 훅 템플릿(`{{AGY_HOOK_EXE}}`) |
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code 전역 지침 및 고비용 결정용 읽기 전용 `advisor` 서브에이전트 |
-| [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex(GPT-6.2 Astra) 전역 지침 |
+| [config/codex/AGENTS.md](config/codex/AGENTS.md) | Codex(GPT-6.3 Astra) 전역 지침 |
 | [skills/](skills/) | 공용 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) · [`writing-arca-html`](skills/writing-arca-html/SKILL.md)(아카라이브 등 제한형 WYSIWYG 에디터용 인라인 HTML 소개글·릴리스 포스트) |
 | [scripts/bin/](scripts/bin/) | 네이티브 `.exe` 심으로 실행되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | `.pdb` 없이 `cmd.exe` 메타문자 깨짐과 `#< CLIXML` 출력을 없애는 순수 Rust 표준 라이브러리 소스(`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |

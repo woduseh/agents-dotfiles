@@ -183,6 +183,53 @@ function Test-AntigravityHooks {
     $true
 }
 
+function Test-NativeShims {
+    if (-not $IsWindows) {
+        Write-Host '[SKIP] Native shims (Windows-only binaries)'
+        return $true
+    }
+    $shimsDir = Join-Path $repoRoot 'scripts/shims'
+    if (-not (Test-Path -LiteralPath $shimsDir -PathType Container)) {
+        Write-Host '[SKIP] Native shims (no shim sources in repository)'
+        return $true
+    }
+    $pairs = @(
+        @{ Exe = 'bin/agy-hook.exe'; Src = 'scripts/shims/agy-hook.rs' }
+        @{ Exe = 'bin/ps-run.exe'; Src = 'scripts/shims/ps-run.rs' }
+        @{ Exe = 'bin/python3.exe'; Src = 'scripts/shims/python3-shim.rs' }
+    )
+    $pyShimSrc = 'scripts/shims/py-shim.rs'
+    foreach ($entry in @($manifest.Files)) {
+        $repoRel = ([string]$entry.Repository).Replace('\', '/')
+        if ($repoRel -match '^scripts/bin/([^/]+)\.py$') {
+            $pairs += @{ Exe = "bin/$($Matches[1]).exe"; Src = $pyShimSrc }
+        }
+    }
+    $stale = [Collections.Generic.List[string]]::new()
+    foreach ($pair in $pairs) {
+        $srcPath = Join-Path $repoRoot $pair.Src
+        if (-not (Test-Path -LiteralPath $srcPath -PathType Leaf)) { continue }
+        $exePath = Get-HomePath $pair.Exe 'Native shim binary'
+        if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+            $stale.Add("$($pair.Exe) (missing)")
+            continue
+        }
+        $srcTime = (Get-Item -LiteralPath $srcPath).LastWriteTimeUtc
+        $exeTime = (Get-Item -LiteralPath $exePath).LastWriteTimeUtc
+        if ($exeTime -lt $srcTime) {
+            $stale.Add("$($pair.Exe) (older than $($pair.Src))")
+        }
+    }
+    if ($stale.Count -gt 0) {
+        foreach ($item in $stale) {
+            Write-Host "[SHIM-STALE] $item; rebuild with: pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks"
+        }
+        return $false
+    }
+    Write-Host "[OK] Native shims ($($pairs.Count) binaries up to date)"
+    $true
+}
+
 function Get-Hash {
     param([string]$Path)
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
@@ -345,6 +392,7 @@ if ($Mode -eq 'Check') {
     }
     if (-not (Test-PermissionRules)) { $success = $false }
     if (-not (Test-AntigravityHooks)) { $success = $false }
+    if (-not (Test-NativeShims)) { $success = $false }
     if (-not (Test-GitHook)) { $success = $false }
 
     if (-not $success) {

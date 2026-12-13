@@ -19,6 +19,17 @@ HOOKS_TEMPLATE = REPO_ROOT / "config" / "antigravity" / "hooks.json"
 MAX_LATENCY_MS = 500.0 if os.environ.get("CI") else 100.0
 
 
+PWSH_ENC_PREFIX = "pwsh -NoProfile -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand "
+PWSH_ENC_SUFFIX = "; exit $(if ($LASTEXITCODE) { $LASTEXITCODE } elseif (-not $?) { 1 } else { 0 })"
+
+
+def decode_pwsh_encoded(cmd: str) -> str:
+    assert cmd.startswith(PWSH_ENC_PREFIX), f"Unexpected prefix: {cmd[:120]}"
+    assert cmd.endswith(PWSH_ENC_SUFFIX), f"Unexpected suffix: {cmd[-60:]}"
+    b64 = cmd[len(PWSH_ENC_PREFIX):-len(PWSH_ENC_SUFFIX)]
+    return base64.b64decode(b64).decode("utf-16-le")
+
+
 def run_hook(payload, *, env=None):
     if isinstance(payload, bytes):
         raw_bytes = payload
@@ -137,10 +148,28 @@ class TestAgyHookBinary(unittest.TestCase):
         steps = resp.get("injectSteps", [])
         self.assertEqual(len(steps), 1)
         msg = steps[0]["systemMessage"]["systemMessage"]
-        self.assertIn("rg/fd/sqlite3/python3(3.15)", msg)
+        self.assertIn("rg/fd/sqlite3/python3", msg)
+        self.assertIn("auto-upgrades", msg)
         self.assertIn("ps-run", msg)
-        for retired in ("fast-search", "fast-find", "repo-map"):
+        for retired in ("fast-search", "fast-find", "repo-map", "python3(3.15)"):
             self.assertNotIn(retired, msg)
+
+        with tempfile.TemporaryDirectory(prefix="agy_state_ttl_") as tmp:
+            state_dir = pathlib.Path(tmp) / "agy-hook" / "state"
+            state_dir.mkdir(parents=True)
+            stale_file = state_dir / "old-session.tsv"
+            fresh_file = state_dir / "fresh-session.tsv"
+            stale_file.write_text("K\tdead\n", encoding="utf-8")
+            fresh_file.write_text("K\talive\n", encoding="utf-8")
+            old_ts = time.time() - (8 * 86400)
+            os.utime(stale_file, (old_ts, old_ts))
+
+            env = dict(os.environ)
+            env["LOCALAPPDATA"] = tmp
+            rc_p, _, _ = run_hook({"hookEventName": "SessionStart", "conversationId": "22222222-2222-2222-2222-222222222222"}, env=env)
+            self.assertEqual(rc_p, 0)
+            self.assertFalse(stale_file.exists(), "Stale state file (>7d) was not pruned on SessionStart")
+            self.assertTrue(fresh_file.exists(), "Fresh state file should be preserved")
 
     def test_fast_commands_allow_without_overwrite(self) -> None:
         lint_script = REPO_ROOT / "scripts" / "lint-skills.ps1"
@@ -236,7 +265,8 @@ class TestAgyHookBinary(unittest.TestCase):
         self.assertEqual(rc_dq, 0)
         self.assertEqual(resp_dq["decision"], "allow")
         cmd_dq = resp_dq["overwrite"]["CommandLine"]
-        self.assertTrue(cmd_dq.startswith("pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand "), cmd_dq)
+        self.assertTrue(cmd_dq.startswith(PWSH_ENC_PREFIX), cmd_dq)
+        self.assertTrue(cmd_dq.endswith(PWSH_ENC_SUFFIX), cmd_dq)
 
         rc_sq, resp_sq, _ = run_hook({
             "hookEventName": "PreToolUse",
@@ -245,9 +275,7 @@ class TestAgyHookBinary(unittest.TestCase):
         self.assertEqual(rc_sq, 0)
         self.assertEqual(resp_sq["decision"], "allow")
         cmd_sq = resp_sq["overwrite"]["CommandLine"]
-        prefix = "pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand "
-        self.assertTrue(cmd_sq.startswith(prefix), cmd_sq)
-        decoded_sq = base64.b64decode(cmd_sq[len(prefix):]).decode("utf-16-le")
+        decoded_sq = decode_pwsh_encoded(cmd_sq)
         self.assertIn("fd -- 'foo\"bar'", decoded_sq)
 
         big_cmd = f'echo "{"a" * 12500}" && echo ok'
@@ -258,6 +286,7 @@ class TestAgyHookBinary(unittest.TestCase):
         self.assertEqual(rc_big, 0)
         self.assertEqual(resp_big["decision"], "allow")
         big_rw = resp_big.get("overwrite", {}).get("CommandLine", "")
+        self.assertIn("-OutputFormat Text -File", big_rw)
         self.assertIn("Remove-Item -LiteralPath", big_rw)
         ps_big = subprocess.run(
             ["powershell.exe", "-NoProfile", "-Command", big_rw],
@@ -270,6 +299,41 @@ class TestAgyHookBinary(unittest.TestCase):
         self.assertEqual(ps_big.returncode, 0, ps_big.stderr)
         self.assertIn("ok", ps_big.stdout)
 
+        # Large-script failure must preserve exact exit code (previously swallowed to 0 by finally block)
+        big_fail_cmd = f'$pad = "{"a" * 12500}"; python -c "import sys; sys.exit(7)" && echo nope'
+        rc_bf, resp_bf, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "big_fail", "name": "run_command", "args": {"CommandLine": big_fail_cmd}},
+        })
+        self.assertEqual(rc_bf, 0)
+        big_fail_rw = resp_bf["overwrite"]["CommandLine"]
+        ps_bf = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", big_fail_rw],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        self.assertEqual(ps_bf.returncode, 7, f"Expected exit code 7 from large failing script, got {ps_bf.returncode}")
+
+        # Large-script recovered via || must return 0 despite earlier native non-zero $LASTEXITCODE
+        big_rec_cmd = f'$pad = "{"a" * 12500}"; python -c "import sys; sys.exit(7)" || Write-Output "RECOVERED"'
+        _, resp_br, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "big_rec", "name": "run_command", "args": {"CommandLine": big_rec_cmd}},
+        })
+        ps_br = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", resp_br["overwrite"]["CommandLine"]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        self.assertEqual(ps_br.returncode, 0, ps_br.stderr)
+        self.assertIn("RECOVERED", ps_br.stdout)
+
     def test_run_command_and_or_utf16le_encoded_command(self) -> None:
         rc, resp, _ = run_hook({
             "hookEventName": "PreToolUse",
@@ -278,11 +342,39 @@ class TestAgyHookBinary(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(resp["decision"], "allow")
         cmd_out = resp["overwrite"]["CommandLine"]
-        prefix = "pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand "
-        self.assertTrue(cmd_out.startswith(prefix), cmd_out)
-        decoded = base64.b64decode(cmd_out[len(prefix):]).decode("utf-16-le")
+        decoded = decode_pwsh_encoded(cmd_out)
         self.assertIn("PYTHONUTF8='1'", decoded)
         self.assertIn("npm.cmd test && echo 한글_OK", decoded)
+
+        # -OutputFormat Text must suppress #< CLIXML on error and preserve exact exit code
+        _, resp_err, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "ao_err", "name": "run_command", "args": {"CommandLine": "Write-Error 'boom' && Write-Output never"}},
+        })
+        ps_err = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", resp_err["overwrite"]["CommandLine"]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        self.assertNotEqual(ps_err.returncode, 0)
+        self.assertNotIn("CLIXML", ps_err.stdout + ps_err.stderr)
+
+        _, resp_rc7, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "ao_rc7", "name": "run_command", "args": {"CommandLine": "python -c 'import sys; sys.exit(7)' && echo nope"}},
+        })
+        ps_rc7 = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", resp_rc7["overwrite"]["CommandLine"]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        self.assertEqual(ps_rc7.returncode, 7)
 
         rc_q, resp_q, _ = run_hook({
             "hookEventName": "PreToolUse",
@@ -323,9 +415,7 @@ class TestAgyHookBinary(unittest.TestCase):
             }, env=env)
             self.assertEqual(rc_c, 0)
             cmd_c = resp_c["overwrite"]["CommandLine"]
-            prefix = "pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand "
-            self.assertTrue(cmd_c.startswith(prefix), cmd_c)
-            decoded_c = base64.b64decode(cmd_c[len(prefix):]).decode("utf-16-le")
+            decoded_c = decode_pwsh_encoded(cmd_c)
             self.assertIn(f"cd . && {expected_py3} --version", decoded_c)
 
             env_clean = dict(os.environ)
@@ -384,7 +474,7 @@ class TestAgyHookBinary(unittest.TestCase):
         finally:
             cleanup_hook_state(conv_id)
 
-    def test_call_mcp_tool_schema_and_uimori_guards_without_delete_latch(self) -> None:
+    def test_call_mcp_tool_schema_guards_without_stale_uimori_denies(self) -> None:
         conv_id = f"unit-mcp-{uuid.uuid4()}"
         try:
             rc, resp, _ = run_hook({
@@ -405,109 +495,45 @@ class TestAgyHookBinary(unittest.TestCase):
             self.assertEqual(resp_u["decision"], "deny")
             self.assertIn("guide_read", resp_u["reason"])
 
-            _, resp_pv, _ = run_hook({
+            _, resp_unknown_arg, _ = run_hook({
                 "hookEventName": "PreToolUse",
                 "conversationId": conv_id,
-                "stepIdx": 3,
-                "toolCall": {"id": "m3", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "code_check", "Arguments": {"action": "preset_validate", "id": "p1", "kind": "prompt-preset"}}},
+                "stepIdx": 2,
+                "toolCall": {"id": "m2b", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "guide_read", "Arguments": {"bogus": 1}}},
             }, env=self.mcp_env)
-            self.assertEqual(resp_pv, {"decision": "allow", "overwrite": {"Arguments": {"action": "preset_validate", "id": "p1"}}})
+            self.assertEqual(resp_unknown_arg["decision"], "deny")
+            self.assertIn("Unknown argument 'bogus'", resp_unknown_arg["reason"])
 
-            _, resp_rr, _ = run_hook({
+            _, resp_bad_enum, _ = run_hook({
                 "hookEventName": "PreToolUse",
                 "conversationId": conv_id,
-                "stepIdx": 4,
-                "toolCall": {"id": "m4", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_read", "Arguments": {"action": "list", "kind": "prompt-preset"}}},
+                "stepIdx": 2,
+                "toolCall": {"id": "m2c", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "code_check", "Arguments": {"action": "not_an_action"}}},
             }, env=self.mcp_env)
-            self.assertEqual(resp_rr["decision"], "deny")
-            self.assertIn("agent_resources", resp_rr["reason"])
+            self.assertEqual(resp_bad_enum["decision"], "deny")
+            self.assertIn("Invalid enum value", resp_bad_enum["reason"])
 
-            _, resp_ib, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 5,
-                "toolCall": {"id": "m5", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_read", "Arguments": {"kind": "prompt-preset", "id": "x", "includeBodies": True}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_ib["decision"], "deny")
-
-            _, resp_sm, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "read", "scope": "global"}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_sm, {"decision": "allow", "overwrite": {"Arguments": {"action": "read"}}})
-
-            _, resp_sm_chat_missing, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6a", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "read", "scope": "chat"}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_sm_chat_missing["decision"], "deny")
-
-            _, resp_smc, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6b", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "read", "chatId": "chat-123"}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_smc, {"decision": "allow"})
-
-            _, resp_ts, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6c", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "settings_manage", "Arguments": {"action": "theme_select", "dimension": "storyUi", "scope": "bot", "targetId": "b1", "themeId": "t1", "expectedRevision": 7}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_ts, {"decision": "allow", "overwrite": {"Arguments": {"action": "theme_select", "dimension": "storyUi", "scope": "bot", "targetId": "b1", "themeId": "t1"}}})
-
-            _, resp_rs_dup, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6d", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "save", "kind": "theme", "title": "T", "model": {"title": "T"}}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_rs_dup, {"decision": "allow", "overwrite": {"Arguments": {"action": "save", "kind": "theme", "model": {"title": "T"}}}})
-
-            _, resp_rs_miss, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6e", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "save", "kind": "theme", "title": "T", "model": {}}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_rs_miss["decision"], "deny")
-            self.assertIn("model", resp_rs_miss["reason"])
-
-            _, resp_dq_bad, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6f", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "db_query", "Arguments": {"sql": "SELECT id, title FROM agent_resources ORDER BY updated_at DESC"}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_dq_bad["decision"], "deny")
-            self.assertIn("agent_resources", resp_dq_bad["reason"])
-
-            _, resp_dq_json, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6g", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "db_query", "Arguments": {"sql": "SELECT id, json_extract(document, '$.updated_at') FROM agent_resources"}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_dq_json, {"decision": "allow"})
-
-            _, resp_dq_join, _ = run_hook({
-                "hookEventName": "PreToolUse",
-                "conversationId": conv_id,
-                "stepIdx": 6,
-                "toolCall": {"id": "m6h", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "db_query", "Arguments": {"sql": "SELECT r.id, n.updated_at FROM agent_resources r JOIN agent_notes n ON 1=1"}}},
-            }, env=self.mcp_env)
-            self.assertEqual(resp_dq_join, {"decision": "allow"})
+            # Valid schema calls that previously triggered stale Uimori-hardcoded denies/rewrites must pass untouched
+            for idx, (tname, targs) in enumerate((
+                ("code_check", {"action": "preset_validate", "id": "p1", "kind": "prompt-preset"}),
+                ("resource_read", {"action": "list", "kind": "content"}),
+                ("resource_read", {"action": "list", "kind": "prompt-preset"}),
+                ("resource_read", {"kind": "content", "id": "b1", "path": "/package/nativeRisu/card/character_book/entries", "includeBodies": True}),
+                ("settings_manage", {"action": "read", "chatId": "chat-123"}),
+                ("db_query", {"sql": "SELECT id, title FROM agent_resources LIMIT 5"}),
+            ), start=3):
+                _, resp_ok, _ = run_hook({
+                    "hookEventName": "PreToolUse",
+                    "conversationId": conv_id,
+                    "stepIdx": idx,
+                    "toolCall": {"id": f"m_ok_{idx}", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": tname, "Arguments": targs}},
+                }, env=self.mcp_env)
+                self.assertEqual(resp_ok, {"decision": "allow"}, f"Unexpected deny/overwrite for {tname} {targs}: {resp_ok}")
 
             run_hook({
                 "hookEventName": "PostToolUse",
                 "conversationId": conv_id,
-                "stepIdx": 7,
+                "stepIdx": 10,
                 "toolCall": {"id": "m7", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": "resource_save", "Arguments": {"action": "delete"}}},
                 "error": "MCP_DELETE_DISABLED: deletion over MCP is turned off",
             }, env=self.mcp_env)
@@ -519,7 +545,7 @@ class TestAgyHookBinary(unittest.TestCase):
                 _, resp_del, _ = run_hook({
                     "hookEventName": "PreToolUse",
                     "conversationId": conv_id,
-                    "stepIdx": 8,
+                    "stepIdx": 11,
                     "toolCall": {"id": "m8", "name": "call_mcp_tool", "args": {"ServerName": "uimori", "ToolName": tname, "Arguments": act_args}},
                 }, env=self.mcp_env)
                 self.assertEqual(resp_del, {"decision": "allow"}, f"Unexpected session-wide delete latch for {tname} {act_args}: {resp_del}")
@@ -624,11 +650,11 @@ class TestTier5HookRegressions(unittest.TestCase):
             cleanup_hook_state(conv_id)
 
     def test_t5_02_pwsh_cmd_unquoted_and_or_still_wrapped_while_quoted_untouched(self) -> None:
-        prefix = "pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand "
         for raw_cmd in (
             'pwsh -NoProfile -Command "echo a" && echo b',
             "cmd /c echo a && echo b",
             'ps-run "echo a" || echo fallback',
+            "pwsh -NoProfile -Command '$a = \"quoted\"; Write-Output $a'",
         ):
             rc, resp, _ = run_hook({
                 "hookEventName": "PreToolUse",
@@ -637,7 +663,7 @@ class TestTier5HookRegressions(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(resp["decision"], "allow")
             rewritten = resp.get("overwrite", {}).get("CommandLine", "")
-            self.assertTrue(rewritten.startswith(prefix), f"Expected EncodedCommand for {raw_cmd}: {resp}")
+            self.assertTrue(rewritten.startswith(PWSH_ENC_PREFIX), f"Expected EncodedCommand for {raw_cmd}: {resp}")
             if raw_cmd.startswith("ps-run ") and not shutil.which("ps-run"):
                 continue
             ps_exec = subprocess.run(
@@ -649,10 +675,13 @@ class TestTier5HookRegressions(unittest.TestCase):
                 timeout=15,
             )
             self.assertEqual(ps_exec.returncode, 0, f"PS 5.1 failed on rewritten {raw_cmd}: {ps_exec.stderr}")
+            if "quoted" in raw_cmd:
+                self.assertIn("quoted", ps_exec.stdout)
 
         for safe_cmd in (
             'ps-run "echo a && echo b"',
             'pwsh -NoProfile -Command "echo a && echo b"',
+            'pwsh -NoProfile -Command \'$x = 1; Write-Output $x\'',
             'cmd /c "echo a && echo b"',
         ):
             rc_s, resp_s, _ = run_hook({
@@ -662,27 +691,62 @@ class TestTier5HookRegressions(unittest.TestCase):
             self.assertEqual(rc_s, 0)
             self.assertEqual(resp_s, {"decision": "allow"}, f"Unexpected rewrite for {safe_cmd}: {resp_s}")
 
-    def test_t5_03_mcp_server_name_case_insensitive_uimori_guards(self) -> None:
-        conv_id = f"unit-case-{uuid.uuid4()}"
-        try:
-            for srv in ("Uimori", "UIMORI"):
-                _, resp_sm, _ = run_hook({
-                    "hookEventName": "PreToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 1,
-                    "toolCall": {"id": "c1", "name": "call_mcp_tool", "args": {"ServerName": srv, "ToolName": "settings_manage", "Arguments": {"action": "read", "scope": "global"}}},
-                }, env=self.mcp_env)
-                self.assertEqual(resp_sm, {"decision": "allow", "overwrite": {"Arguments": {"action": "read"}}}, f"Expected normalize for {srv}: {resp_sm}")
+    def test_t5_03_is_daemon_and_ps7_smart_upgrade(self) -> None:
+        # PS 7+ syntax automatically upgrades to pwsh and executes cleanly under host PS 5.1
+        for ps7_cmd, expected_out in (
+            ("$a = $null; Write-Output ($a ?? 'COALESCE_OK')", "COALESCE_OK"),
+            ("$x = $null; $x ??= 'ASSIGN_OK'; Write-Output $x", "ASSIGN_OK"),
+            ("('{\"k\":\"HASH_OK\"}' | ConvertFrom-Json -AsHashtable)['k']", "HASH_OK"),
+            ("$o = $null; Write-Output ($o?.Name ?? 'NULLCOND_OK')", "NULLCOND_OK"),
+            ("1..2 | ForEach-Object -Parallel { $_ * 10 }", "20"),
+        ):
+            rc, resp, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "ps7", "name": "run_command", "args": {"CommandLine": ps7_cmd}},
+            })
+            self.assertEqual(rc, 0)
+            rw = resp.get("overwrite", {}).get("CommandLine", "")
+            self.assertTrue(rw.startswith(PWSH_ENC_PREFIX), f"Expected PS7 upgrade for {ps7_cmd}: {resp}")
+            ps_exec = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command", rw],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=15,
+            )
+            self.assertEqual(ps_exec.returncode, 0, f"PS7 cmd failed: {ps7_cmd}\n{ps_exec.stderr}")
+            self.assertIn(expected_out, ps_exec.stdout)
 
-                _, resp_cc, _ = run_hook({
-                    "hookEventName": "PreToolUse",
-                    "conversationId": conv_id,
-                    "stepIdx": 2,
-                    "toolCall": {"id": "c2", "name": "call_mcp_tool", "args": {"ServerName": srv, "ToolName": "code_check", "Arguments": {"action": "preset_validate", "kind": "prompt-preset"}}},
-                }, env=self.mcp_env)
-                self.assertEqual(resp_cc, {"decision": "allow", "overwrite": {"Arguments": {"action": "preset_validate"}}})
-        finally:
-            cleanup_hook_state(conv_id)
+        # Non-PS7 commands with similar characters must not false-trigger PS7 upgrade
+        for plain_cmd in (
+            "Write-Output 'foo??bar'",
+            "echo a??b",
+            "echo 123-AsHashtable",
+            "pytest -parallel tests/",
+            "git status -sb",
+        ):
+            rc_p, resp_p, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "no_ps7", "name": "run_command", "args": {"CommandLine": plain_cmd}},
+            })
+            self.assertEqual(rc_p, 0)
+            self.assertEqual(resp_p, {"decision": "allow"}, f"False PS7 upgrade for {plain_cmd}: {resp_p}")
+
+        # IsDaemon skips optional smart wrapping (multiline), while still upgrading required && syntax
+        rc_d1, resp_d1, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "d1", "name": "run_command", "args": {"CommandLine": 'python -c "\nprint(1)\n"', "IsDaemon": True}},
+        })
+        self.assertEqual(rc_d1, 0)
+        self.assertEqual(resp_d1, {"decision": "allow"})
+
+        rc_d2, resp_d2, _ = run_hook({
+            "hookEventName": "PreToolUse",
+            "toolCall": {"id": "d2", "name": "run_command", "args": {"CommandLine": "npm run dev && echo started", "IsDaemon": True}},
+        })
+        self.assertEqual(rc_d2, 0)
+        self.assertTrue(resp_d2["overwrite"]["CommandLine"].startswith(PWSH_ENC_PREFIX))
 
     def test_t5_07_pathed_es_and_assignment_heads(self) -> None:
         rc_s, resp_s, _ = run_hook({
@@ -843,16 +907,45 @@ class TestTier5HookRegressions(unittest.TestCase):
             self.assertEqual(resp1["decision"], "deny", f"Expected deny for: {bad_hs}")
             self.assertIn("heredoc", resp1["reason"].lower())
 
-        for bad_py in (
-            'python3 -c "\nimport os\nprint(1)\n"',
+        # Multiline or single-quoted inner-" python -c / node -e now auto-upgrades to pwsh 7.7+
+        for ml_cmd, expected_out in (
+            ('python -c "\nimport os\nprint(\'ML_PY_OK\')\n"', "ML_PY_OK"),
+            ("python -c 'import json; print(json.dumps({\"sq\": \"OK\"}))'", '"sq": "OK"'),
+            ('node -e "\nconsole.log(\'ML_NODE_OK\');\n"', "ML_NODE_OK"),
+            ("node -e 'console.log(\"SQ_NODE_OK\")'", "SQ_NODE_OK"),
+        ):
+            if ml_cmd.startswith("node ") and not shutil.which("node"):
+                continue
+            rc_ml, resp_ml, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "ml1", "name": "run_command", "args": {"CommandLine": ml_cmd}},
+            })
+            self.assertEqual(rc_ml, 0)
+            self.assertEqual(resp_ml["decision"], "allow", f"Expected pwsh upgrade for: {ml_cmd}")
+            rw_ml = resp_ml["overwrite"]["CommandLine"]
+            self.assertTrue(rw_ml.startswith(PWSH_ENC_PREFIX), rw_ml)
+            ps_ml = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command", rw_ml],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=15,
+            )
+            self.assertEqual(ps_ml.returncode, 0, ps_ml.stderr)
+            self.assertIn(expected_out, ps_ml.stdout)
+
+        # Backslash-escaped \" breaks in both PS 5.1 and PS 7.7+ -> must still deny
+        for bad_esc in (
             r'python -c "import json; print(json.dumps(\"hi\"))"',
+            r'node -e "console.log(\"hi\")"',
         ):
             rc_py, resp_py, _ = run_hook({
                 "hookEventName": "PreToolUse",
-                "toolCall": {"id": "py1", "name": "run_command", "args": {"CommandLine": bad_py}},
+                "toolCall": {"id": "py1", "name": "run_command", "args": {"CommandLine": bad_esc}},
             })
             self.assertEqual(rc_py, 0)
-            self.assertEqual(resp_py["decision"], "deny", f"Expected deny for: {bad_py}")
+            self.assertEqual(resp_py["decision"], "deny", f"Expected deny for: {bad_esc}")
             self.assertIn("@' ... '@ | python3 -", resp_py["reason"])
 
         for ok_py in (
@@ -877,6 +970,16 @@ class TestTier5HookRegressions(unittest.TestCase):
             )
             self.assertEqual(proc_big.returncode, 0, proc_big.stderr.decode("utf-8", errors="replace"))
             self.assertIn("BIG_PS_RUN_한글_OK", proc_big.stdout.decode("utf-8", errors="replace"))
+
+            # Large ps-run script failing with native exit 7 must preserve exit code 7
+            big_ps_fail = "\n".join([f"$x = '{'a' * 120}'" for _ in range(120)]) + "\npython -c 'import sys; sys.exit(7)'\n"
+            proc_bf = subprocess.run(
+                [str(ps_run_exe), "--stdin"],
+                input=big_ps_fail.encode("utf-8"),
+                capture_output=True,
+                timeout=15,
+            )
+            self.assertEqual(proc_bf.returncode, 7, f"Expected rc=7 from large failing ps-run script, got {proc_bf.returncode}")
 
         py3_exe = HOOK_EXE.parent / "python3.exe"
         if py3_exe.is_file():
@@ -908,10 +1011,26 @@ class TestTier5HookRegressions(unittest.TestCase):
         self.assertEqual(rc3, 0)
         self.assertEqual(resp3["decision"], "allow")
 
+        # Single simple rg glob path rewrites cleanly into -g '<glob>' <dir>
+        for rw_rg, expected_rg in (
+            ('rg -n "service_tier" tests/pricing*', "rg -g 'pricing*' -n service_tier tests"),
+            ('rg -e "foo.*bar" server/foo*.ts', "rg -g 'foo*.ts' -e 'foo.*bar' server"),
+            ('rg -- "a*b" tests/model-pricing*.test.ts', "rg -g 'model-pricing*.test.ts' -- 'a*b' tests"),
+            ('rg -n "hello" *.md', "rg -g '*.md' -n hello ."),
+        ):
+            rc_r, resp_r, _ = run_hook({
+                "hookEventName": "PreToolUse",
+                "toolCall": {"id": "rg_rw", "name": "run_command", "args": {"CommandLine": rw_rg}},
+            })
+            self.assertEqual(rc_r, 0)
+            self.assertEqual(resp_r["decision"], "allow", f"Expected rewrite for: {rw_rg}")
+            self.assertEqual(resp_r["overwrite"]["CommandLine"], expected_rg)
+
+        # Ambiguous/complex rg glob paths must still deny
         for bad_rg in (
-            'rg -n "service_tier" tests/pricing*',
-            'rg -e "foo.*bar" server/foo*.ts',
-            'rg -- "a*b" tests/model-pricing*.test.ts',
+            'rg -n "foo" src/*/bar.ts',
+            'rg -n "foo" tests/a* tests/b*',
+            'rg -g "*.ts" "foo" tests/a*',
         ):
             rc_b, resp_b, _ = run_hook({
                 "hookEventName": "PreToolUse",
