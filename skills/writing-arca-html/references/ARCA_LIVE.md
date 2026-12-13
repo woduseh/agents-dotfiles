@@ -37,7 +37,7 @@ Arca.live strips or overrides `background-color` on **content-bearing containers
   ```html
   <div style="border:1.5px dashed rgba(166,117,34,0.6);border-radius:8px;padding:22px 16px;margin:0 0 32px;text-align:center;font-size:13.5px;font-weight:700;color:#a67522;">【이미지 01-showcase.png】</div>
   ```
-- When generating or cropping companion screenshots/art, export ready-to-upload `.png` files into an **easily accessible, gitignored workspace folder** (such as `dist/arca-<slug>/` or `output/`, not buried solely in hidden `~/.gemini/` scratch paths) so they are easy to select from the browser file picker.
+- When generating or cropping companion screenshots/art, export ready-to-upload `.png` files into an **easily accessible, gitignored workspace folder** (such as `dist/releases/<slug>/` using the work's canonical slug without version suffixes, or `output/`, not buried solely in hidden `~/.gemini/` scratch paths) so they are easy to select from the browser file picker.
 
 ## 4. Verification Pass
 
