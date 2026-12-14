@@ -2,6 +2,8 @@
 set -euo pipefail
 
 target_home="${HOME:?HOME must be set}"
+profile="${AGENTS_DOTFILES_PROFILE:-linux}"
+
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --home)
@@ -12,13 +14,21 @@ while [ "$#" -gt 0 ]; do
             target_home="$2"
             shift 2
             ;;
+        --profile)
+            if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+                echo "[FAIL] --profile requires a non-empty name (e.g. linux, oracle)" >&2
+                exit 2
+            fi
+            profile="$2"
+            shift 2
+            ;;
         -h|--help)
             cat <<'EOF'
-Usage: install-remote.sh [--home <path>]
+Usage: install-remote.sh [--home <path>] [--profile <linux|oracle>]
 
-Install cross-platform Antigravity instructions, shared skills, and ~/bin Python
-CLI helpers from agents-dotfiles into a Linux/macOS home directory (used by
-.agents/environment.json in Antigravity Remote Agents).
+Bootstrap agents-dotfiles into a Linux/macOS home directory by delegating to
+scripts/sync.py (used by .agents/environment.json in Antigravity Remote Agents
+and one-liner Linux host setup).
 EOF
             exit 0
             ;;
@@ -41,7 +51,7 @@ script_path="${BASH_SOURCE[0]:-}"
 repo_root=""
 if [ -n "$script_path" ] && [ -f "$script_path" ]; then
     candidate_root="$(cd "$(dirname "$script_path")/.." && pwd)"
-    if [ -f "$candidate_root/manifest.psd1" ]; then
+    if [ -f "$candidate_root/manifest.json" ]; then
         repo_root="$candidate_root"
     fi
 fi
@@ -52,70 +62,7 @@ if [ -z "$repo_root" ]; then
     repo_root="$tmp_clone"
 fi
 
-manifest="$repo_root/manifest.psd1"
-
-manifest_list() {
-    awk -v key="$1" '
-        !inside && $0 ~ "^[[:space:]]*" key "[[:space:]]*=[[:space:]]*@\\(" { inside = 1 }
-        inside {
-            line = $0
-            sub(/#.*/, "", line)
-            while (match(line, /\047[^\047]*\047/)) {
-                print substr(line, RSTART + 1, RLENGTH - 2)
-                line = substr(line, RSTART + RLENGTH)
-            }
-            if ($0 ~ /\)/) { exit }
-        }
-    ' "$manifest"
-}
-
-mkdir -p "$target_home/.gemini" "$target_home/bin"
-
-# Copy rather than symlink so ~/.gemini/GEMINI.md remains valid if ~/.gemini persists
-# into remote conversations that do not attach agents-dotfiles.
-rm -f "$target_home/.gemini/GEMINI.md"
-install -m 644 "$repo_root/config/antigravity/GEMINI.md" "$target_home/.gemini/GEMINI.md"
-
-active_skills="$(manifest_list Skills)"
-removed_skills="$(manifest_list RemovedSkills)"
-skill_roots=(
-    ".gemini/config/skills"
-    ".agents/skills"
-)
-
-skill_count=0
-for root in "${skill_roots[@]}"; do
-    mkdir -p "$target_home/$root"
-    while IFS= read -r skill; do
-        [ -n "$skill" ] || continue
-        rm -rf "$target_home/$root/$skill"
-        cp -R "$repo_root/skills/$skill" "$target_home/$root/$skill"
-    done <<EOF
-$active_skills
-EOF
-    while IFS= read -r skill; do
-        [ -n "$skill" ] || continue
-        rm -rf "$target_home/$root/$skill"
-    done <<EOF
-$removed_skills
-EOF
-done
-while IFS= read -r skill; do
-    [ -n "$skill" ] || continue
-    skill_count=$((skill_count + 1))
-done <<EOF
-$active_skills
-EOF
-
-bin_count=0
-for script in "$repo_root"/scripts/bin/*.py; do
-    [ -f "$script" ] || continue
-    stem="$(basename "$script" .py)"
-    rm -f "$target_home/bin/$stem" "$target_home/bin/$stem.py"
-    install -m 755 "$script" "$target_home/bin/$stem"
-    install -m 644 "$script" "$target_home/bin/$stem.py"
-    bin_count=$((bin_count + 1))
-done
+python3 "$repo_root/scripts/sync.py" install --profile "$profile" --home "$target_home" --apply
 
 bashrc="$target_home/.bashrc"
 if [ -f "$bashrc" ] && grep -q 'case \$- in' "$bashrc"; then
@@ -139,4 +86,4 @@ if [ -z "$tmp_clone" ] && command -v git >/dev/null 2>&1; then
     fi
 fi
 
-echo "[OK] Installed GEMINI.md, $skill_count skill(s), and $bin_count bin CLI tool(s) into $target_home"
+echo "[OK] Installed profile '$profile' into $target_home"

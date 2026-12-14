@@ -28,6 +28,8 @@ config/claude/settings.json
 
 # Local verification workspaces
 work/
+__pycache__/
+*.py[cod]
 
 # macOS Finder metadata
 .DS_Store

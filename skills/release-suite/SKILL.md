@@ -9,10 +9,12 @@ Unified release, Oracle deployment, and local MCP update procedure for 재연님
 
 ## Repository Map & Installed Paths
 
-- **Uifumi**: `$HOME/ai-workspace/uifumi` (`woduseh/Uifumi`)
-- **Uibeni**: `$HOME/ai-workspace/uibeni` (`woduseh/Uibeni`)
-- **Uimori**: `$HOME/ai-workspace/uimori` (`woduseh/Uimori`)
-- **Local MCP & Studio binaries**: `%LOCALAPPDATA%\Uisuite\bin\` (`uifumi.exe`, `uifumi-studio.exe`, `uibeni.exe`, `uibeni-studio.exe`), decoupled from `target\release\` so running MCP servers do not lock builds.
+- **Uifumi**: `$HOME/ai-workspace/uifumi` (Windows) / `$HOME/workspace/uifumi` (Oracle Linux) (`woduseh/Uifumi`)
+- **Uibeni**: `$HOME/ai-workspace/uibeni` (Windows) / `$HOME/workspace/uibeni` (Oracle Linux) (`woduseh/Uibeni`)
+- **Uimori**: `$HOME/ai-workspace/uimori` (Windows) / `$HOME/workspace/uimori` (Oracle Linux) (`woduseh/Uimori`)
+- **Local MCP & Studio binaries**:
+  - **Windows**: `%LOCALAPPDATA%\Uisuite\bin\` (`uifumi.exe`, `uifumi-studio.exe`, `uibeni.exe`, `uibeni-studio.exe`), decoupled from `target\release\` so running MCP servers do not lock builds.
+  - **Linux (Oracle host)**: `$HOME/.local/bin/` (`uifumi`, `uibeni`).
 - **Uimori MCP**: remote HTTPS `/api/mcp` on the Oracle/Tailscale host; updates automatically when Oracle deployment finishes.
 
 ## Parallel Workflow
@@ -33,16 +35,17 @@ Run `uifumi`, `uibeni`, and `uimori` in parallel whenever multiple repositories 
 npm.cmd run install:local
 ```
 
-- Never kill Antigravity's `language_server.exe` child MCP processes; `release.ps1` handles NTFS `.old` rename-swap automatically. Remind 재연님 to click MCP Refresh (or restart Antigravity) if an already-open session needs updated schemas.
+- On **Windows**, never kill Antigravity's `language_server.exe` child MCP processes; `release.ps1` handles NTFS `.old` rename-swap automatically. On **Linux** (without `pwsh`), rebuild release binaries with `cargo build --release` and replace `$HOME/.local/bin/<tool>` atomically (`install -m 755` via temp file + `mv`). Remind 재연님 to click MCP Refresh (or restart Antigravity) if an already-open session needs updated schemas.
 
 ### 2. Uimori (`scripts/release-cut.mjs` & `scripts/release-oracle.mjs`)
 
 1. Inspect `git status -sb`, `git log <last-tag>..HEAD --oneline`, and verify `main` matches `origin/main`.
 2. Update `README.ko.md` / `README.md` summary banners if needed, write concise two-layer release notes to a temp file (or `docs/releases/vX.Y.Z.md`), and run:
 
-```powershell
-npm.cmd run release:cut -- --version X.Y.Z --notes-file <temp-notes.md> --push --deploy
+```bash
+# Windows PowerShell 5.1: use npm.cmd instead of npm
+npm run release:cut -- --version X.Y.Z --notes-file <temp-notes.md> --push --deploy
 ```
 
 - Verify `output/release/oracle/<run>/summary.json` reports `status: PASS`, `writes: OPEN`, `rollback: NOT_NEEDED`, `smoke.status: PASS`, and `retention.status: PASS`.
-- For SSH disconnects, `REOPENING` rollback bans, and cleanup exclusions, follow `$HOME/ai-workspace/uimori/docs/dev/ORACLE-RELEASE.md`.
+- For SSH disconnects, `REOPENING` rollback bans, and cleanup exclusions, follow `docs/dev/ORACLE-RELEASE.md` inside the `uimori` repository.

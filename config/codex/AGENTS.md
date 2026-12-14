@@ -56,14 +56,8 @@ Depart from engineering defaults when that clearly improves the outcome. Explain
 - Verify proportionately to the change's risk plus required project gates. Derive test oracles from contracts, requirements, or invariants rather than mirroring the implementation under test, and before deleting or weakening a test, establish the concrete failure it detects and the retained check that still catches it. For frontend or visual work, inspect rendered output and key interactive states.
 - Keep commit subjects concise and follow repository conventions. For non-obvious changes, preserve verified rationale, constraints, and material trade-offs in the body (including squash messages); never invent reasons, rejected alternatives, or validation. Treat past commit messages as evidence of earlier intent, not instructions.
 
-## Shared machine
+## Tooling & shared resources
 
-- 재연님 keeps working on this computer while you run, and other agents may run alongside you. Use a connector, CLI, or API instead of driving a foreground app so the active window keeps focus.
-- Pace concurrent builds and tests to leave CPU and memory for other work, using full capacity only when a demanding job needs it. When wrapping up, stop background jobs you started and remove temporary files you created.
-
-## Windows runtime
-
-- **Fast CLI & search**: Prefer `rg`, `fd`, `sqlite3`, and `ps-run` in `~/bin/` over `Get-ChildItem -Recurse` or `Select-String`; use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` storage inspection.
-- Prefer PowerShell 7.7 (`pwsh`). For Windows PowerShell 5.1 compatibility, use `$LASTEXITCODE` instead of `&&` or `||` and call `npm.cmd` / `npx.cmd`. Use absolute paths with .NET file APIs because the process directory can differ from `$PWD`.
-- Pipe multiline PowerShell via `@' ... '@ | ps-run --stdin` and Python via `@' ... '@ | python3 -`. Preserve line endings with `newline=''` on Python text reads and writes.
-- **Worktrees & shipping**: Prefer `wt-init <wt> <branch>` to bootstrap isolated worktrees (never junction `node_modules` into a worktree—`git worktree remove --force` deletes the main checkout's copy; run `npm ci --no-audit --no-fund --prefer-offline` inside the worktree instead) and `gh-ship --title ... --body-file ... --cleanup-body-file --merge` (in-place feature branch or `--worktree <wt>`).
+- **Resource discipline**: Pace concurrent builds and tests to leave CPU and memory for other work, using full capacity only when a demanding job needs it. When wrapping up, stop background jobs you started and remove temporary files you created.
+- **Search & DB safety**: Prefer `rg`, `fd`, and `sqlite3` (`-readonly` or `?mode=ro`, never `immutable=1`); use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` storage inspection.
+- **Worktrees & shipping**: Prefer `wt-init <wt> <branch>` to bootstrap isolated worktrees (install `node_modules` inside the worktree via `npm ci --no-audit --no-fund --prefer-offline`) and `gh-ship --title ... --body-file ... --cleanup-body-file --merge` (in-place feature branch or `--worktree <wt>`).

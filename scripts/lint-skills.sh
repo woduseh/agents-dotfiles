@@ -2,7 +2,7 @@
 set -u
 
 repo_root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
-manifest="$repo_root/manifest.psd1"
+manifest="$repo_root/manifest.json"
 skills_root="$repo_root/skills"
 problems=0
 
@@ -11,19 +11,27 @@ fail() {
     problems=$((problems + 1))
 }
 
-# Prints the quoted entries of a manifest array, one per line. Handles the one-line and the
-# multi-line `Name = @( ... )` forms that manifest.psd1 uses.
+# Prints the string entries of a JSON array property, one per line. Handles both
+# single-line (`"skills": ["a", "b"]`) and multi-line forms in manifest.json.
 manifest_list() {
     awk -v key="$1" '
-        !inside && $0 ~ "^[[:space:]]*" key "[[:space:]]*=[[:space:]]*@\\(" { inside = 1 }
+        { sub(/\r$/, "") }
+        !inside && $0 ~ "^[[:space:]]*\"" key "\"[[:space:]]*:[[:space:]]*\\[" {
+            inside = 1
+            sub(/^[[:space:]]*"[^"]*"[[:space:]]*:[[:space:]]*\[/, "")
+        }
         inside {
             line = $0
-            sub(/#.*/, "", line)
-            while (match(line, /\047[^\047]*\047/)) {
+            end_here = 0
+            if (match(line, /\]/)) {
+                line = substr(line, 1, RSTART - 1)
+                end_here = 1
+            }
+            while (match(line, /"[^"]*"/)) {
                 print substr(line, RSTART + 1, RLENGTH - 2)
                 line = substr(line, RSTART + RLENGTH)
             }
-            if ($0 ~ /\)/) { exit }
+            if (end_here) { exit }
         }
     ' "$manifest"
 }
@@ -39,12 +47,12 @@ frontmatter_value() {
 }
 
 if [ ! -f "$manifest" ] || [ ! -d "$skills_root" ]; then
-    echo "[FAIL] manifest.psd1 or skills/ not found under $repo_root"
+    echo "[FAIL] manifest.json or skills/ not found under $repo_root"
     exit 1
 fi
 
-active="$(manifest_list Skills)"
-removed="$(manifest_list RemovedSkills)"
+active="$(manifest_list skills)"
+removed="$(manifest_list removedSkills)"
 valid_name='^[a-z0-9-]{1,64}$'
 skill_count=0
 
@@ -105,7 +113,7 @@ EOF
     [ -f "$dir/agents/openai.yaml" ] || fail "$name_dir: missing agents/openai.yaml"
 
     if ! listed "$name_dir" "$active" && ! listed "$name_dir" "$removed"; then
-        fail "$name_dir: not listed in manifest.psd1"
+        fail "$name_dir: not listed in manifest.json"
     fi
 done
 

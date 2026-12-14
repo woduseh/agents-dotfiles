@@ -1,0 +1,2 @@
+- **Oracle ARM64 host**: Ubuntu ARM64 (`aarch64`). Repositories live under `~/workspace/` (not `~/ai-workspace/`), and `uimori-oracle-sql` inspects the local container directly without SSH.
+- **Host isolation**: Live production containers (`uimori-app-1`, `tia-workspace-*`, `farmcall-demo`) run on this same host—work under `~/workspace/` and do not modify or prune live containers or volumes unless explicitly deploying.

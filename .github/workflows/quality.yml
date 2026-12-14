@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  quality:
+  quality-windows:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -26,12 +26,41 @@ jobs:
       - name: Verify PowerShell and Bash lint parity
         run: pwsh -NoProfile -File ./scripts/test-lint-skills.ps1
       - name: Verify repository invariants
-        run: pwsh -NoProfile -File ./scripts/test-repo-invariants.ps1
-      - name: Verify sync, backup, and link safety
-        run: pwsh -NoProfile -File ./scripts/test-sync.ps1
+        run: python ./scripts/test-repo-invariants.py
+      - name: Verify sync, backup, and junction safety
+        run: python ./scripts/test-sync.py
       - name: Build native Rust shims and hook
         run: pwsh -NoProfile -File ./scripts/build-shims.ps1 -OutDir ./work/ci-shims
       - name: Verify Antigravity hook unit tests
         env:
           AGY_HOOK_EXE: ./work/ci-shims/agy-hook.exe
         run: python ./scripts/test-agy-hook.py -v
+
+  quality-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint skills
+        run: bash ./scripts/lint-skills.sh
+      - name: Verify repository invariants
+        run: python3 ./scripts/test-repo-invariants.py
+      - name: Verify sync, backup, profiles, and symlink safety
+        run: python3 ./scripts/test-sync.py
+
+  quality:
+    runs-on: ubuntu-latest
+    needs: [quality-windows, quality-linux]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Require Windows and Linux checks
+        env:
+          WIN_RESULT: ${{ needs.quality-windows.result }}
+          LIN_RESULT: ${{ needs.quality-linux.result }}
+        run: |
+          echo "quality-windows=$WIN_RESULT quality-linux=$LIN_RESULT"
+          test "$WIN_RESULT" = "success"
+          test "$LIN_RESULT" = "success"
