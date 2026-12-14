@@ -173,14 +173,16 @@ class TestAgyHookBinary(unittest.TestCase):
 
     def test_fast_commands_allow_without_overwrite(self) -> None:
         lint_script = REPO_ROOT / "scripts" / "lint-skills.ps1"
-        sync_script = REPO_ROOT / "scripts" / "sync.ps1"
+        build_script = REPO_ROOT / "scripts" / "build-shims.ps1"
+        sync_script = REPO_ROOT / "scripts" / "sync.py"
         cmds = [
             "rg -n db_query src",
             "fd -e py tests",
             "git status -sb",
             "python -m unittest",
             f"pwsh -NoProfile -File {lint_script}",
-            f"pwsh -NoProfile -File {sync_script} -Mode Check",
+            f"pwsh -NoProfile -File {build_script} -OutDir ./work/ci-shims",
+            f"python {sync_script} check",
             'ps-run "echo ok && echo done"',
         ]
         for cmd in cmds:

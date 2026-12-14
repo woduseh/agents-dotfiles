@@ -13,7 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_REPO = Path.home() / "ai-workspace" / "uimori"
+DEFAULT_REPO_CANDIDATES = (
+    Path.home() / "ai-workspace" / "uimori",
+    Path.home() / "workspace" / "uimori",
+)
 DEFAULT_CONFIG = ".local/oracle-release.json"
 READ_ONLY_START = re.compile(r"^(?:SELECT|WITH|EXPLAIN|PRAGMA)\b", re.IGNORECASE)
 PRAGMA_ASSIGN = re.compile(r"^PRAGMA\s+(?:[A-Za-z0-9_]+\.)?[A-Za-z0-9_]+\s*=", re.IGNORECASE)
@@ -148,6 +151,36 @@ def _resolve_ssh() -> str:
         if candidate.is_file():
             return str(candidate)
     return shutil.which("ssh") or "ssh"
+
+
+def _find_local_container() -> tuple[list[str], str] | None:
+    candidates: list[list[str]] = []
+    docker = shutil.which("docker")
+    if docker:
+        candidates.append([docker])
+        sudo = shutil.which("sudo")
+        if sudo:
+            candidates.append([sudo, "-n", docker])
+    for cmd in candidates:
+        proc = subprocess.run(
+            [*cmd, "ps", "--filter", "label=io.uimori.managed=true", "--filter", "status=running", "-q"],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+        )
+        if proc.returncode == 0:
+            lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+            if lines:
+                return cmd, lines[0]
+    return None
+
+
+def _default_repo_dir() -> Path:
+    for candidate in DEFAULT_REPO_CANDIDATES:
+        if candidate.is_dir():
+            return candidate
+    return DEFAULT_REPO_CANDIDATES[0]
 
 
 def _build_node_script(mode: str, statements: list[str], schema_filter: str = "") -> str:
@@ -433,8 +466,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--file", default="", help="Read SQL query (or semicolon-separated queries) from a UTF-8 file.")
     parser.add_argument("--stdin", action="store_true", help="Read SQL query from stdin.")
-    parser.add_argument("--repo", default=str(DEFAULT_REPO), help=f"Uimori repository directory (default: {DEFAULT_REPO}).")
-    parser.add_argument("--config", default=DEFAULT_CONFIG, help=f"Oracle release config path relative to repo (default: {DEFAULT_CONFIG}).")
+    parser.add_argument(
+        "--target",
+        choices=["auto", "local", "ssh"],
+        default="auto",
+        help="Execution target: auto (local Docker on host when running, else SSH), local, or ssh.",
+    )
+    parser.add_argument("--repo", default="", help="Uimori repository directory for SSH mode (auto-detects ~/ai-workspace/uimori or ~/workspace/uimori).")
+    parser.add_argument("--config", default="", help=f"Oracle release config path relative to repo for SSH mode (default: {DEFAULT_CONFIG}).")
     args = parser.parse_args(argv)
 
     statements: list[str] = []
@@ -458,8 +497,36 @@ def main(argv: list[str] | None = None) -> int:
         statements = _parse_read_only_statements(sql)
         mode = "query"
 
-    repo_dir = Path(args.repo).resolve()
-    cfg_path = (repo_dir / args.config).resolve()
+    node_script = _build_node_script(mode, statements, schema_filter)
+
+    use_local = args.target == "local" or (
+        args.target == "auto" and os.name != "nt" and not args.repo and not args.config
+    )
+    if use_local:
+        local = _find_local_container()
+        if local is not None:
+            docker_cmd, cid = local
+            exec_cmd = [*docker_cmd, "exec", "-i", cid, "node", "-"]
+            proc = subprocess.run(
+                exec_cmd,
+                input=node_script,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+            )
+            if proc.stdout:
+                sys.stdout.write(proc.stdout)
+            if proc.stderr:
+                sys.stderr.write(proc.stderr)
+            return proc.returncode
+        if args.target == "local":
+            sys.stderr.write("uimori-oracle-sql: no running local container with label io.uimori.managed=true found.\n")
+            return 2
+
+    repo_dir = Path(args.repo).resolve() if args.repo else _default_repo_dir().resolve()
+    cfg_rel = args.config or DEFAULT_CONFIG
+    cfg_path = (repo_dir / cfg_rel).resolve()
     if not cfg_path.is_file():
         sys.stderr.write("uimori-oracle-sql: Oracle release config file not found.\n")
         return 2
@@ -489,7 +556,6 @@ def main(argv: list[str] | None = None) -> int:
         'sudo -n docker exec -i "$cid" node -',
     ]
 
-    node_script = _build_node_script(mode, statements, schema_filter)
     proc = subprocess.run(
         ssh_cmd,
         input=node_script,

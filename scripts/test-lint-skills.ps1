@@ -58,7 +58,7 @@ function Assert-BothLints {
 }
 
 $clean = Join-Path $testRoot 'clean'
-Write-Fixture (Join-Path $clean 'manifest.psd1') "@{`n    Skills = @('good-skill')`n    RemovedSkills = @(`n        'old-skill'`n    )`n}`n"
+Write-Fixture (Join-Path $clean 'manifest.json') "{`n  `"skills`": [`"good-skill`"],`n  `"removedSkills`": [`n    `"old-skill`"`n  ]`n}`n"
 Write-Skill $clean 'good-skill' -Frontmatter @('name: good-skill', "description: `"$('가' * 1024)`"") -Body "# Body`n`nSee [detail](references/detail.md).`n"
 Write-Fixture (Join-Path $clean 'skills/good-skill/references/detail.md') "# Detail`n"
 Write-Fixture (Join-Path $clean 'evals/routing-cases.json') "{`"cases`": [`n  {`"query`": `"q`", `"expect`": `"good-skill`", `"exclude`": []},`n  {`"query`": `"q`", `"expect`": null, `"exclude`": [`"good-skill`"]}`n]}`n"
@@ -71,7 +71,8 @@ $listed = @(
     'good-skill', 'no-skill-file', 'no-frontmatter', 'wrong-name', 'claude-helper', 'Upper_Case', 'no-name', 'no-description',
     'empty-description', 'tagged-description', 'long-description', 'long-file', 'broken-link', 'no-openai', 'ghost-skill', 'twice-listed'
 )
-Write-Fixture (Join-Path $broken 'manifest.psd1') "@{`n    Skills = @($(($listed | ForEach-Object { "'$_'" }) -join ', '))`n    RemovedSkills = @(`n        'twice-listed'`n        'Bad_Name'`n        'stale-skill'`n    )`n}`n"
+$listedJson = ($listed | ForEach-Object { '"' + $_ + '"' }) -join ', '
+Write-Fixture (Join-Path $broken 'manifest.json') ("{`n  `"skills`": [$listedJson],`n  `"removedSkills`": [`n    `"twice-listed`",`n    `"Bad_Name`",`n    `"stale-skill`"`n  ]`n}`n")
 Write-Skill $broken 'good-skill'
 Write-Fixture (Join-Path $broken 'skills/no-skill-file/agents/openai.yaml') "interface: {}`n"
 Write-Fixture (Join-Path $broken 'skills/no-frontmatter/SKILL.md') "# No frontmatter`n"
@@ -105,7 +106,7 @@ Assert-BothLints $broken @(
     '[FAIL] long-file: SKILL.md has 501 lines (limit 500)'
     "[FAIL] broken-link: broken link 'references/missing.md' in SKILL.md"
     '[FAIL] no-openai: missing agents/openai.yaml'
-    '[FAIL] unlisted-skill: not listed in manifest.psd1'
+    '[FAIL] unlisted-skill: not listed in manifest.json'
     "[FAIL] manifest lists 'ghost-skill' but skills/ghost-skill does not exist"
     "[FAIL] manifest lists 'twice-listed' but skills/twice-listed does not exist"
     '[FAIL] Invalid removed skill name: Bad_Name'
@@ -118,7 +119,7 @@ Assert-BothLints $broken @(
 Write-Host '[OK] Broken fixture: both lints report the same 22 failures'
 
 $noRouting = Join-Path $testRoot 'no-routing'
-Write-Fixture (Join-Path $noRouting 'manifest.psd1') "@{`n    Skills = @('good-skill')`n    RemovedSkills = @()`n}`n"
+Write-Fixture (Join-Path $noRouting 'manifest.json') "{`n  `"skills`": [`"good-skill`"],`n  `"removedSkills`": []`n}`n"
 Write-Skill $noRouting 'good-skill'
 Assert-BothLints $noRouting @('[FAIL] evals/routing-cases.json not found')
 Write-Host '[OK] Missing routing seeds reported by both lints'

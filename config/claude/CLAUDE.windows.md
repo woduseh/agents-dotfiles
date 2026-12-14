@@ -1,0 +1,1 @@
+- **Claude Bash tool**: In the Windows Bash tool, `\\` collapses to `\` in inline commands and heredocs (even quoted `<<'EOF'` writing a script)—for text with backslashes, use `Edit`, or create the script with `Write` and run `python -I <file>`. Avoid nested-array replacements in PowerShell.

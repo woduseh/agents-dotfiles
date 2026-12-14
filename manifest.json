@@ -1,0 +1,160 @@
+{
+  "profiles": {
+    "windows": {
+      "platform": "windows",
+      "description": "Windows desktop (PowerShell 7.7+, native Rust .exe shims, Antigravity hooks)",
+      "runtimeFragments": [
+        "config/runtime/windows.md"
+      ]
+    },
+    "linux": {
+      "platform": "linux",
+      "description": "Generic Linux and Antigravity Remote Agents (native bash, ~/bin Python CLIs)",
+      "runtimeFragments": [
+        "config/runtime/linux.md"
+      ]
+    },
+    "oracle": {
+      "platform": "linux",
+      "extends": "linux",
+      "description": "Oracle Cloud ARM64 Ubuntu host (~/workspace layout, live production container isolation)",
+      "runtimeFragments": [
+        "config/runtime/oracle.md"
+      ]
+    }
+  },
+  "instructions": [
+    {
+      "name": "Codex global instructions",
+      "home": ".codex/AGENTS.md",
+      "base": "config/codex/AGENTS.md",
+      "profileFragments": {
+        "windows": [
+          "config/codex/AGENTS.windows.md"
+        ]
+      }
+    },
+    {
+      "name": "Claude global instructions",
+      "home": ".claude/CLAUDE.md",
+      "base": "config/claude/CLAUDE.md",
+      "profileFragments": {
+        "windows": [
+          "config/claude/CLAUDE.windows.md"
+        ]
+      }
+    },
+    {
+      "name": "Antigravity global instructions",
+      "home": ".gemini/GEMINI.md",
+      "base": "config/antigravity/GEMINI.md",
+      "profileFragments": {
+        "windows": [
+          "config/antigravity/GEMINI.windows.md"
+        ]
+      }
+    }
+  ],
+  "files": [
+    {
+      "name": "Claude advisor subagent",
+      "home": ".claude/agents/advisor.md",
+      "repository": "config/claude/agents/advisor.md"
+    }
+  ],
+  "binScripts": [
+    {
+      "name": "wt-init CLI script",
+      "stem": "wt-init",
+      "repository": "scripts/bin/wt-init.py"
+    },
+    {
+      "name": "gh-ship CLI script",
+      "stem": "gh-ship",
+      "repository": "scripts/bin/gh-ship.py"
+    },
+    {
+      "name": "uimori-oracle-sql CLI script",
+      "stem": "uimori-oracle-sql",
+      "repository": "scripts/bin/uimori-oracle-sql.py"
+    }
+  ],
+  "directories": [],
+  "skillSourceRoot": ".agents/skills",
+  "skillInstallRoots": [
+    ".agents/skills",
+    ".claude/skills",
+    ".gemini/config/skills"
+  ],
+  "skills": [
+    "release-suite",
+    "writing-arca-html"
+  ],
+  "removedSkills": [
+    "codebase-design",
+    "commit-context",
+    "creative-lore-consolidation",
+    "creative-worldbuilding",
+    "creative-writing",
+    "delegate-research",
+    "engineering-review",
+    "explain-with-artifacts",
+    "pre-compact",
+    "project-docs",
+    "prompt-engineering",
+    "release-prep",
+    "test-audit",
+    "work-continuity",
+    "writing-for-readers"
+  ],
+  "removedPaths": [
+    ".claude/guides",
+    "bin/agent-doctor.ps1",
+    "bin/repo-run.ps1",
+    "bin/agent-tools-common.ps1",
+    "bin/fast-search.py",
+    "bin/fast-search.cmd",
+    "bin/fast-search.exe",
+    "bin/fast-find.py",
+    "bin/fast-find.cmd",
+    "bin/fast-find.exe",
+    "bin/repo-map.py",
+    "bin/repo-map.cmd",
+    "bin/repo-map.exe",
+    "bin/agy-fast-impl.ps1",
+    "bin/agy-fast.cmd",
+    "bin/ps-run.py",
+    "bin/ps-run.cmd",
+    "bin/wt-init.cmd",
+    "bin/gh-ship.cmd",
+    "bin/uimori-oracle-sql.cmd"
+  ],
+  "localOverlay": ".config/agents-dotfiles/local.md",
+  "profileStateFile": ".config/agents-dotfiles/profile",
+  "antigravityHooks": ".gemini/config/hooks.json",
+  "claudeSettings": ".claude/settings.json",
+  "claudePermissionRules": {
+    "deny": [
+      "Read(~/.ssh/id_*)",
+      "Read(~/.ssh/*.pem)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.claude/.credentials.json)"
+    ],
+    "ask": [
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(gh pr merge *--admin*)",
+      "Bash(npm publish *)"
+    ],
+    "askByPlatform": {
+      "windows": [
+        "PowerShell(git push *--force*)",
+        "PowerShell(git push -f*)",
+        "PowerShell(git push * -f*)",
+        "PowerShell(gh pr merge *--admin*)",
+        "PowerShell(npm publish *)"
+      ]
+    }
+  }
+}

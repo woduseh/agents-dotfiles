@@ -7,8 +7,16 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $RepoRoot 'manifest.psd1')
+$manifestPath = Join-Path $RepoRoot 'manifest.json'
 $skillsRoot = Join-Path $RepoRoot 'skills'
+if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf) -or -not (Test-Path -LiteralPath $skillsRoot -PathType Container)) {
+    Write-Host "[FAIL] manifest.json or skills/ not found under $RepoRoot"
+    exit 1
+}
+
+$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$activeSkills = if ($manifest.PSObject.Properties['skills']) { @($manifest.skills) } else { @() }
+$removedSkills = if ($manifest.PSObject.Properties['removedSkills']) { @($manifest.removedSkills) } else { @() }
 $problems = New-Object System.Collections.Generic.List[string]
 
 $skillDirs = @(Get-ChildItem -LiteralPath $skillsRoot -Directory | Sort-Object Name)
@@ -62,20 +70,20 @@ foreach ($dir in $skillDirs) {
         $problems.Add("$($dir.Name): missing agents/openai.yaml")
     }
 
-    if ($manifest.Skills -notcontains $dir.Name -and $manifest.RemovedSkills -notcontains $dir.Name) {
-        $problems.Add("$($dir.Name): not listed in manifest.psd1")
+    if ($activeSkills -cnotcontains $dir.Name -and $removedSkills -cnotcontains $dir.Name) {
+        $problems.Add("$($dir.Name): not listed in manifest.json")
     }
 }
 
-foreach ($listed in $manifest.Skills) {
+foreach ($listed in $activeSkills) {
     if (-not (Test-Path -LiteralPath (Join-Path $skillsRoot $listed) -PathType Container)) {
         $problems.Add("manifest lists '$listed' but skills/$listed does not exist")
     }
 }
 
-foreach ($listed in $manifest.RemovedSkills) {
+foreach ($listed in $removedSkills) {
     if ($listed -notmatch '^[a-z0-9-]{1,64}$') { $problems.Add("Invalid removed skill name: $listed") }
-    if ($manifest.Skills -contains $listed) { $problems.Add("Skill is both installed and removed: $listed") }
+    if ($activeSkills -ccontains $listed) { $problems.Add("Skill is both installed and removed: $listed") }
 }
 
 $routingFile = Join-Path $RepoRoot 'evals/routing-cases.json'
@@ -91,10 +99,10 @@ if (Test-Path -LiteralPath $routingFile -PathType Leaf) {
         }
     ) | Sort-Object -Unique
     foreach ($routed in $routedSkills) {
-        if ($manifest.Skills -notcontains $routed) { $problems.Add("evals/routing-cases.json: unknown skill '$routed'") }
+        if ($activeSkills -cnotcontains $routed) { $problems.Add("evals/routing-cases.json: unknown skill '$routed'") }
     }
-    foreach ($listed in $manifest.Skills) {
-        if ($expectedSkills -notcontains $listed) { $problems.Add("evals/routing-cases.json: active skill '$listed' has no positive expect case") }
+    foreach ($listed in $activeSkills) {
+        if ($expectedSkills -cnotcontains $listed) { $problems.Add("evals/routing-cases.json: active skill '$listed' has no positive expect case") }
     }
 } else {
     $problems.Add('evals/routing-cases.json not found')
@@ -103,7 +111,7 @@ if (Test-Path -LiteralPath $routingFile -PathType Leaf) {
 $instructionFile = Join-Path $RepoRoot 'evals/instruction-cases.json'
 if (Test-Path -LiteralPath $instructionFile -PathType Leaf) {
     $instructionText = Get-Content -LiteralPath $instructionFile -Raw
-    foreach ($listed in $manifest.RemovedSkills) {
+    foreach ($listed in $removedSkills) {
         if ($listed -match '^[a-z0-9-]{1,64}$' -and $instructionText -cmatch "(?<![a-z0-9-])$([regex]::Escape($listed))(?![a-z0-9-])") {
             $problems.Add("evals/instruction-cases.json: references removed skill '$listed'")
         }

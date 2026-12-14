@@ -1,0 +1,1 @@
+- **Desktop focus**: 재연님 keeps working on this computer while you run, and other agents may run alongside you. Use a connector, CLI, or API instead of driving a foreground app so the active window keeps focus.

@@ -1,0 +1,1 @@
+- **Antigravity host & hook**: The `run_command` host is Windows PowerShell 5.1 (UTF-8), and `agy-hook` automatically upgrades `&&`/`||`, PS 7 operators (`??`, `?.`, `-AsHashtable`, `ForEach-Object -Parallel`), multiline `python -c`/`node -e`, and quoted `pwsh -Command` calls to `pwsh`—and rewrites simple `rg` glob paths into `-g`.
