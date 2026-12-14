@@ -71,7 +71,8 @@ $listed = @(
     'good-skill', 'no-skill-file', 'no-frontmatter', 'wrong-name', 'claude-helper', 'Upper_Case', 'no-name', 'no-description',
     'empty-description', 'tagged-description', 'long-description', 'long-file', 'broken-link', 'no-openai', 'ghost-skill', 'twice-listed'
 )
-Write-Fixture (Join-Path $broken 'manifest.json') "{`n  `"skills`": [$(($listed | ForEach-Object { "`"$_`"" }) -join ', ')],`n  `"removedSkills`": [`n    `"twice-listed`",`n    `"Bad_Name`",`n    `"stale-skill`"`n  ]`n}`n"
+$listedJson = ($listed | ForEach-Object { '"' + $_ + '"' }) -join ', '
+Write-Fixture (Join-Path $broken 'manifest.json') ("{`n  `"skills`": [$listedJson],`n  `"removedSkills`": [`n    `"twice-listed`",`n    `"Bad_Name`",`n    `"stale-skill`"`n  ]`n}`n")
 Write-Skill $broken 'good-skill'
 Write-Fixture (Join-Path $broken 'skills/no-skill-file/agents/openai.yaml') "interface: {}`n"
 Write-Fixture (Join-Path $broken 'skills/no-frontmatter/SKILL.md') "# No frontmatter`n"

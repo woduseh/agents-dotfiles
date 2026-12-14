@@ -122,6 +122,66 @@ def _repo_auto_merge_allowed(cwd: Path) -> bool:
     return proc.returncode == 0 and proc.stdout.strip().lower() == "true"
 
 
+def _normalize_rollup_check(item: dict[str, object]) -> dict[str, str]:
+    typename = str(item.get("__typename") or "")
+    if typename == "StatusContext" or ("context" in item and "name" not in item):
+        state = str(item.get("state") or "").upper()
+        if state == "SUCCESS":
+            bucket = "pass"
+        elif state in ("PENDING", "EXPECTED", ""):
+            bucket = "pending"
+        else:
+            bucket = "fail"
+        return {
+            "name": str(item.get("context") or ""),
+            "state": state,
+            "bucket": bucket,
+            "link": str(item.get("targetUrl") or ""),
+        }
+
+    status = str(item.get("status") or "").upper()
+    conclusion = str(item.get("conclusion") or "").upper()
+    if status != "COMPLETED" or not conclusion:
+        bucket = "pending"
+    elif conclusion in ("SUCCESS", "NEUTRAL"):
+        bucket = "pass"
+    elif conclusion == "SKIPPED":
+        bucket = "skipping"
+    elif conclusion == "CANCELLED":
+        bucket = "cancel"
+    else:
+        bucket = "fail"
+    return {
+        "name": str(item.get("name") or ""),
+        "state": conclusion or status,
+        "bucket": bucket,
+        "link": str(item.get("detailsUrl") or ""),
+    }
+
+
+def _fetch_pr_checks(pr_number: int, cwd: Path) -> tuple[list[dict[str, str]], str]:
+    # Use `gh pr view --json statusCheckRollup` instead of `gh pr checks --json`
+    # so older gh releases (e.g. Ubuntu apt gh 2.46) are supported too.
+    proc = _run(
+        ["gh", "pr", "view", str(pr_number), "--json", "statusCheckRollup"],
+        cwd=cwd,
+        capture=True,
+        check=False,
+    )
+    combined = f"{proc.stdout}\n{proc.stderr}"
+    if proc.returncode != 0:
+        return [], combined
+    try:
+        payload = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return [], combined
+    rollup = payload.get("statusCheckRollup") if isinstance(payload, dict) else None
+    if not isinstance(rollup, list):
+        return [], combined
+    rows = [_normalize_rollup_check(item) for item in rollup if isinstance(item, dict)]
+    return rows, combined
+
+
 def _watch_checks(pr_number: int, cwd: Path, timeout_sec: int = 900) -> tuple[list[dict[str, str]], bool]:
     start = time.monotonic()
     last_sig = ""
@@ -132,22 +192,10 @@ def _watch_checks(pr_number: int, cwd: Path, timeout_sec: int = 900) -> tuple[li
             sys.stderr.write(f"gh-ship: timed out waiting for checks on PR #{pr_number}\n")
             raise SystemExit(1)
 
-        proc = _run(
-            ["gh", "pr", "checks", str(pr_number), "--json", "name,state,bucket,link"],
-            cwd=cwd,
-            capture=True,
-            check=False,
-        )
-        combined = f"{proc.stdout}\n{proc.stderr}"
-        rows: list[dict[str, str]] = []
-        if proc.stdout.strip().startswith("["):
-            try:
-                rows = json.loads(proc.stdout)
-            except json.JSONDecodeError:
-                rows = []
+        rows, combined = _fetch_pr_checks(pr_number, cwd)
 
         if not rows:
-            if "no checks reported" in combined.lower() and elapsed < 180:
+            if elapsed < 180:
                 if last_sig != "__waiting__":
                     sys.stdout.write(f"==> Waiting for GitHub checks to register on PR #{pr_number}...\n")
                     sys.stdout.flush()
@@ -179,24 +227,23 @@ def _watch_checks(pr_number: int, cwd: Path, timeout_sec: int = 900) -> tuple[li
         passed = [r for r in rows if r.get("bucket") == "pass"]
 
         if not pending and passed:
-            has_non_external = any("gitguardian" not in str(r.get("name", "")).lower() for r in rows)
+            merge_state = _pr_merge_state(pr_number, cwd)
             since_reg = time.monotonic() - registered_at
-            if not has_non_external:
-                merge_state = _pr_merge_state(pr_number, cwd)
-                if merge_state == "BLOCKED":
-                    if since_reg < 90:
-                        if last_sig != "__waiting_required__":
-                            sys.stdout.write(
-                                f"==> PR #{pr_number} still BLOCKED (waiting for required CI checks to register)...\n"
-                            )
-                            sys.stdout.flush()
-                            last_sig = "__waiting_required__"
-                        time.sleep(5)
-                        continue
-                    return rows, True
-                if since_reg < 15:
-                    time.sleep(4)
+            if merge_state == "BLOCKED":
+                if since_reg < 90:
+                    if last_sig != "__waiting_required__":
+                        sys.stdout.write(
+                            f"==> PR #{pr_number} still BLOCKED (waiting for required CI checks to register)...\n"
+                        )
+                        sys.stdout.flush()
+                        last_sig = "__waiting_required__"
+                    time.sleep(5)
                     continue
+                return rows, True
+            has_non_external = any("gitguardian" not in str(r.get("name", "")).lower() for r in rows)
+            if not has_non_external and since_reg < 15:
+                time.sleep(4)
+                continue
             return rows, False
 
         time.sleep(4)
