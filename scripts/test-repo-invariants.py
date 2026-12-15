@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4. Cross-OS rendering & leakage invariants
     windows_only_markers = ("ps-run", "npm.cmd", "agy-hook", "PowerShell 5.1")
-    oracle_only_markers = ("Oracle ARM64", "uimori-app-1", "tia-workspace-*")
+    oracle_only_markers = ("Oracle ARM64", "uimori-app-1", "farmcall-demo")
     with tempfile.TemporaryDirectory() as tmp_home_str:
         tmp_home = Path(tmp_home_str)
         for pname in profiles:
