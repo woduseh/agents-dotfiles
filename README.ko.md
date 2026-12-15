@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | 경로 | 역할 |
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [GEMINI.windows.md](config/antigravity/GEMINI.windows.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity OS 무관 기본값, Windows 훅 보충, `antigravity-speedup` 훅 템플릿(`{{AGY_HOOK_EXE}}`) |
-| [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS 무관 기본값, Windows Bash 보충, 고비용 결정용 읽기 전용 `advisor` 서브에이전트 |
+| [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS 무관 기본값, Windows Bash 보충, 사용자가 자문을 요청할 때만 호출하는 읽기 전용 `advisor` 서브에이전트 |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex(GPT-6.3 Astra) OS 무관 기본값 및 데스크톱 포커스 보충 |
 | [config/runtime/](config/runtime/) | 프로파일별로 조립되는 공용 런타임 오버레이: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | 공용 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) · [`writing-arca-html`](skills/writing-arca-html/SKILL.md)(아카라이브 등 제한형 WYSIWYG 에디터용 인라인 HTML 소개글·릴리스 포스트) |
@@ -77,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 
 ## 설계 원칙
 
-- **절대 경계와 기본값 분리**: 승인 목록·작업 범위·검증 정직성은 절대 경계로 두고, 코딩·설계 기본값은 더 나은 대안이 분명할 때 보고하고 유연하게 벗어날 수 있어요.
+- **에이전트의 판단 범위** — 에이전트가 요청 범위와 승인 기준을 지키면서 구현·검증 방법을 직접 선택해요. 프로젝트의 필수 검사를 실행하고 검증 결과와 한계를 정확히 알려요.
 - **문장보다 기계적 검사 우선**: 반복되는 실수는 지침 문장을 늘리기보다 타입·API·린트·테스트·훅(`agy-hook`, `lint-skills`, `test-repo-invariants.py`, `sync.py check`)으로 막아요.
 - **단일 본문 + 얇은 런타임 오버레이**: 페르소나·보고·자율성·엔지니어링 원칙은 한 곳에서만 관리하고, 진짜 OS·호스트 차이만 `config/runtime/`에 분리해 CI에서 교차 누출 여부를 자동 검사해요.
 - **고신호 Skill과 문서**: Skill에는 모델이 추측할 수 없는 개인 출력 형식과 운영 절차만 남기고, 제거한 Skill은 `removedSkills`([manifest.json](manifest.json))에 두어 오래된 머신에서도 안전하게 정리해요.

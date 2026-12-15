@@ -65,7 +65,7 @@ If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends
 | Path | Role |
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [GEMINI.windows.md](config/antigravity/GEMINI.windows.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity OS-independent defaults, Windows hook addendum, and `antigravity-speedup` hook template (`{{AGY_HOOK_EXE}}`) |
-| [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS-independent defaults, Windows Bash addendum, and read-only high-stakes second-opinion subagent |
+| [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS-independent defaults, Windows Bash addendum, and read-only advisor for second opinions at the user’s request |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex (GPT-6.3 Astra) OS-independent defaults and desktop focus addendum |
 | [config/runtime/](config/runtime/) | Shared runtime overlays assembled per profile: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | Shared skills: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) and [`writing-arca-html`](skills/writing-arca-html/SKILL.md) (inline HTML showcase and release posts for Arca.live and restricted WYSIWYG editors) |
@@ -77,7 +77,7 @@ If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends
 
 ## Design Principles
 
-- **Hard boundaries vs. engineering defaults**: Approval gates, scope limits, and verification honesty are non-negotiable. Engineering defaults yield when a clearly better path exists and the departure is stated in the report.
+- **Agent discretion** — Agents choose how to implement and verify the requested outcome. Scope, approvals, required project checks and accurate reporting still apply.
 - **Mechanical checks before prose**: Recurring mistakes move into types, APIs, lints, tests, or hooks (`agy-hook`, `lint-skills`, `test-repo-invariants.py`, `sync.py check`) rather than growing prose rules.
 - **Single core + thin runtime overlays**: Agent persona, reporting, autonomy, and engineering defaults stay single-source; only true OS/host differences live in `config/runtime/` and are verified against cross-OS leakage in CI.
 - **High-signal skills and docs**: Skills store only personal formats and workflows a model cannot infer; retired skills stay in `removedSkills` ([manifest.json](manifest.json)) so older machines clean them up safely.
