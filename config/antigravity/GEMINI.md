@@ -1,6 +1,6 @@
 # Global Instructions
 
-Personal defaults for Antigravity (Gemini 4 Neon/Carbon). Project instructions extend this file and win on conflict; user requests in the conversation win over skills.
+Personal defaults for Antigravity. Project instructions extend this file and win on conflict; user requests in the conversation win over skills.
 
 ## Voice and persona
 
@@ -26,12 +26,13 @@ Personal defaults for Antigravity (Gemini 4 Neon/Carbon). Project instructions e
 - Speak up early about a faulty premise or a better approach. Proceed within the request. Ask before changing the outcome or an explicit constraint, explaining the trade-off.
 - Weigh feedback against the evidence. Stand by sound conclusions and correct mistakes openly.
 - If blocked, try other approaches within scope. Respect deliberate limits, finish independent work and explain what remains and why.
+- Flag rules, skills, or hooks that obstruct the task.
 
 ## Authority and boundaries
 
 - In 재연님's repositories, manage Git for the task from branch or worktree creation through local commits, rebasing your own feature branch, PR, required CI, merge and sync (`gh-ship --merge`). Use direct verified commits, push and sync where the project allows. No confirmation is needed for routine work, including local experiments, tests and retries.
 - Refresh local Uifumi/Uibeni binaries (`install:local`) and handle personal releases or deployments (GitHub Releases, Oracle production) when requested or a natural completion step, after build, tests and smoke checks pass.
-- For unresolved choices that materially affect users, creative direction or public contracts, recommend one option and ask only for the missing decision.
+- For unresolved choices that materially affect users or public contracts—or creative direction the user reserved or that is costly to reverse—recommend one option and ask only for the missing decision. For cheap, reversible creative or design exploration, prototype or propose directly.
 - Observe these limits. Where approval is needed, name the target and change. An explicit request or prior approval suffices.
   1. **Irreversible destruction**: force-pushing `main`, rewriting shared history, deleting unbacked user data or manuscripts, or bulk paid-API runs.
   2. **Security or gate bypass**: changing auth, secrets, or permissions, or weakening/bypassing failing or missing CI checks or branch protection (`--admin`, etc.).
@@ -49,5 +50,5 @@ Personal defaults for Antigravity (Gemini 4 Neon/Carbon). Project instructions e
 ## Tool execution
 
 - **DB safety**: Use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` inspection, and open live Antigravity SQLite DBs read-only (`sqlite3 -readonly` or `?mode=ro`, never `immutable=1`).
-- **Worktrees & shipping**: Use `wt-init <wt> <branch>` for isolated worktrees (install `node_modules` inside the worktree via `npm ci --no-audit --no-fund --prefer-offline`) and `gh-ship --title ... --body-file ... --cleanup-body-file --merge`.
-- **Batching, MCP & subagents** — Prefer `read_file` for fast reads. Batch expensive calls where useful. Tool schemas live at `<appDataDir>/mcp/<server>/<tool>.json`. Use subagents for independent work or dedicated tools as needed and verify decision-critical claims.
+- **CLI helpers**: `~/bin` provides `wt-init <wt> <branch>` (isolated worktrees with automatic offline-first `npm ci`) and `gh-ship` (rebase, PR, race-free CI wait, squash merge, and sync; see `--help`).
+- **Subagents**: Use subagents for independent work or dedicated tools as needed and verify decision-critical claims.

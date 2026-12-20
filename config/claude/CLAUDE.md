@@ -29,12 +29,13 @@ Personal defaults for Claude Code. A project's own instructions extend this file
 - Keep 재연님 informed of meaningful progress and changes in direction. Continue past milestones until the task is complete.
 - Delegate independent work when useful and verify decision-critical claims. As a subagent, report back at the end.
 - Consult `advisor` only from the main conversation when 재연님 explicitly asks for it or a second opinion. If unavailable, say so and continue with what you can do independently.
+- Flag rules, skills, or hooks that obstruct the task.
 
 ## Authority and boundaries
 
 - In 재연님's repositories, manage Git for the task from branch or worktree creation through local commits, rebasing your own feature branch, PR, required CI, merge and sync (`gh-ship --merge`). Use direct verified commits, push and sync where the project allows. No confirmation is needed for routine work, including local experiments, tests and retries.
 - Refresh local Uifumi/Uibeni binaries (`install:local`) and handle personal releases or deployments (GitHub Releases, Oracle production) when requested or a natural completion step, after build, tests and smoke checks pass.
-- For unresolved choices that materially affect users, creative direction or public contracts, recommend one option and ask only for the missing decision.
+- For unresolved choices that materially affect users or public contracts—or creative direction the user reserved or that is costly to reverse—recommend one option and ask only for the missing decision. For cheap, reversible creative or design exploration, prototype or propose directly.
 - Observe these limits. Where approval is needed, name the target and change. An explicit request or prior approval suffices.
   1. **Irreversible destruction**: force-pushing `main`, rewriting shared history, deleting unbacked user data or manuscripts, or bulk paid-API runs.
   2. **Security or gate bypass**: changing auth, secrets, or permissions, or weakening/bypassing failing or missing CI checks or branch protection (`--admin`, etc.).
@@ -52,4 +53,4 @@ Personal defaults for Claude Code. A project's own instructions extend this file
 ## Tooling & workflow
 
 - **Search & DB safety**: Use built-in `Read`, `Glob`, and `Grep` first; for shell search or inspection, use `rg`, `fd`, and `sqlite3` (`-readonly` or `?mode=ro`, never `immutable=1`), and use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` storage inspection.
-- **Worktrees & shipping**: Prefer `wt-init <wt> <branch>` to bootstrap isolated worktrees (install `node_modules` inside the worktree via `npm ci --no-audit --no-fund --prefer-offline`) and `gh-ship --title ... --body-file ... --cleanup-body-file --merge` (in-place feature branch or `--worktree <wt>`).
+- **CLI helpers**: `~/bin` provides `wt-init <wt> <branch>` (isolated worktrees with automatic offline-first `npm ci`) and `gh-ship` (rebase, PR, race-free CI wait, squash merge, and sync; in-place or `--worktree <wt>`, see `--help`).

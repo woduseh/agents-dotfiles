@@ -14,7 +14,7 @@ Hard technical constraints enforced by Arca.live's Froala HTML code view (`</>`)
   - Color syntax: 8-digit hex (`#RRGGBBAA`) and `<table bgcolor="...">` (use 6-digit `#RRGGBB`, `rgb()`, or `rgba()`)
 - **Reliable building blocks**:
   - Vertical mobile-first flow (`max-width: 680px–740px; margin: 0 auto; word-break: keep-all;`)
-  - Structural & inline tags: `<div>`, `<p>`, `<h1>`–`<h3>`, `<span>`, `<strong>`, `<em>`, `<code>`, `<pre>`, `<table>`/`<tbody>`/`<tr>`/`<td>`, `<a>`, `<br>`
+  - Structural & inline tags: `<div>`, `<p>`, `<h1>`–`<h3>`, `<span>`, `<strong>`, `<em>`, `<code>`, `<pre>`, `<table>`/`<tbody>`/`<tr>`/`<td>`, `<details>`/`<summary>`, `<a>`, `<br>`
   - Display & box model: `display: block | inline | inline-block | table`, `margin`, `padding`, `width`, `max-width`, `height`, `border`, `border-radius`, `box-shadow`, typography (`font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-align`, `text-shadow`)
 - **Comments**: `<!-- HTML comments -->` are stripped on paste. Omit comments cleanly (if a durable marker is ever needed, use `<p style="font-size:0;line-height:0;margin:0;padding:0;">marker</p>`).
 
@@ -29,7 +29,7 @@ Arca.live strips or overrides `background-color` on **content-bearing containers
   ```html
   <div style="height:1px;width:56px;margin:0 auto 16px;background-color:<accent-hex>;font-size:0;line-height:0;"><br></div>
   ```
-- **Derive bespoke mid-luminance accent hues ($L \approx 0.17\text{–}0.23$) per work** (rather than reusing one default gold/red palette across posts) so colored labels, stamps, and highlights achieve ~3.8:1–4.6:1 contrast against **both** `#1a1b1e` and `#ffffff` simultaneously (avoid pale pastel yellows on white or deep navy/maroon on dark charcoal).
+- **Derive mid-luminance accent hues ($L \approx 0.17\text{–}0.23$)** tailored to the work so colored labels, stamps, and highlights achieve ~3.8:1–4.6:1 contrast against **both** `#1a1b1e` and `#ffffff` simultaneously (avoid pale pastel yellows on white or deep navy/maroon on dark charcoal).
 
 ## 3. Images & Upload Ergonomics
 
@@ -37,10 +37,10 @@ Arca.live strips or overrides `background-color` on **content-bearing containers
   ```html
   <div style="border:1.5px dashed rgba(166,117,34,0.6);border-radius:8px;padding:22px 16px;margin:0 0 32px;text-align:center;font-size:13.5px;font-weight:700;color:#a67522;">【이미지 01-showcase.png】</div>
   ```
-- When generating or cropping companion screenshots/art, export ready-to-upload `.png` files into an **easily accessible, gitignored workspace folder** (such as `dist/releases/<slug>/` using the work's canonical slug without version suffixes, or `output/`, not buried solely in hidden `~/.gemini/` scratch paths) so they are easy to select from the browser file picker.
+- When generating or cropping companion screenshots/art, export ready-to-upload `.png` files into a visible, gitignored workspace folder (such as `dist/releases/<slug>/` or `output/`) so they are easy to pick in the browser.
 
 ## 4. Verification Pass
 
 Before returning the HTML:
-1. **Static scan**: Confirm zero matches for `<!--`, forbidden tags (`head|style|script|link|button|iframe|img|svg|form|input`), `class=`/`id=`/`on*=`, forbidden CSS properties/vars/8-digit hex/`bgcolor`, and any `background(-color)` element whose inner HTML is not `""` or `"<br>"`.
+1. **Static scan**: Confirm zero matches for `<!--`, forbidden tags (`head|style|script|link|button|iframe|svg|form|input`, plus unapproved external `<img>`), `class=`/`id=`/`on*=`, forbidden CSS properties/vars/8-digit hex/`bgcolor`, and any `background(-color)` element whose inner HTML is not `""` or `"<br>"`.
 2. **Visual & responsive check (when Playwright/Chromium is available)**: Render the snippet at `960px` (desktop) and `390px` (mobile) on both `#1a1b1e` (`color:#e6e4df`) and `#ffffff` (`color:#222222`), checking `scrollWidth <= clientWidth` (`0px` overflow), exact decorative bar heights, and comfortable dual-theme contrast.
