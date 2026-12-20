@@ -2,7 +2,7 @@
 
 [English](README.md) · **한국어**
 
-Antigravity(Gemini 4 Neon/Carbon), Claude Code, Codex에서 함께 쓰는 개인 전역 지침, OS·호스트별 런타임 프로파일(`windows`, `linux`, `oracle`), 공용 Skill, 이식 가능한 `~/bin` CLI 도우미, 그리고 Windows 네이티브 Rust 심·훅의 단일 정본 저장소예요.
+Antigravity, Claude Code, Codex에서 함께 쓰는 개인 전역 지침, OS·호스트별 런타임 프로파일(`windows`, `linux`, `oracle`), 공용 Skill, 이식 가능한 `~/bin` CLI 도우미, 그리고 Windows 네이티브 Rust 심·훅의 단일 정본 저장소예요.
 
 - **에이전트 공통 지침 + 런타임 오버레이**: Antigravity([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), Codex([AGENTS.md](config/codex/AGENTS.md))의 OS 무관 본문을 단일 정본으로 두고, 설치 시 런타임 프로파일 조각([config/runtime/](config/runtime/))과 선택적 머신 로컬 오버레이(`~/.config/agents-dotfiles/local.md`)를 자동 조립해요.
 - **고신호 공용 Skill**: 한 곳에서 관리해 `.agents/skills`, `.claude/skills`, `.gemini/config/skills` 3곳에 동일하게 설치하는 공용 Skill(`release-suite`, `writing-arca-html`).
@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [GEMINI.windows.md](config/antigravity/GEMINI.windows.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity OS 무관 기본값, Windows 훅 보충, `antigravity-speedup` 훅 템플릿(`{{AGY_HOOK_EXE}}`) |
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS 무관 기본값, Windows Bash 보충, 사용자가 자문을 요청할 때만 호출하는 읽기 전용 `advisor` 서브에이전트 |
-| [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex(GPT-6.3 Astra) OS 무관 기본값 및 데스크톱 포커스 보충 |
+| [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex OS 무관 기본값 및 데스크톱 포커스 보충 |
 | [config/runtime/](config/runtime/) | 프로파일별로 조립되는 공용 런타임 오버레이: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | 공용 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) · [`writing-arca-html`](skills/writing-arca-html/SKILL.md)(아카라이브 등 제한형 WYSIWYG 에디터용 인라인 HTML 소개글·릴리스 포스트) |
 | [scripts/bin/](scripts/bin/) | 동기화되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql` |

@@ -286,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
             assert_true("Oracle ARM64 host" in text, "Oracle profile missing Oracle addendum")
             assert_true("uimori-app-1" in text, "Oracle profile missing host isolation")
             assert_true("ps-run" not in text and "npm.cmd" not in text, "Oracle profile leaked Windows tokens")
-        assert_true("Batching, MCP & subagents" in gemini_oracle, "Antigravity lost OS-independent tooling section")
+        assert_true("CLI helpers" in gemini_oracle and "Subagents" in gemini_oracle, "Antigravity lost OS-independent tooling section")
         assert_true("Use built-in `Read`, `Glob`, and `Grep` first" in claude_oracle, "Claude lost built-in tools rule")
         assert_true("Resource discipline" in codex_oracle, "Codex lost resource discipline rule")
 

@@ -2433,7 +2433,7 @@ fn dispatch(input: &str) -> String {
                     JsonVal::Object(vec![(
                         "systemMessage".to_string(),
                         JsonVal::String(
-                            "[Runtime] rg/fd/sqlite3/python3 on PATH. run_command host=PS 5.1 (UTF-8); agy-hook auto-upgrades &&/||, PS7 ops, multiline python -c/node -e, and quoted pwsh -Command to pwsh (ps-run --stdin for full PS7 scripts)."
+                            "[Runtime] rg/fd/sqlite3/python3 on PATH; agy-hook auto-upgrades PS 5.1 commands (&&/||, PS7 ops, npm/npx, multiline inline scripts, quoted pwsh -Command) to pwsh (ps-run --stdin for full PS7 scripts)."
                                 .to_string(),
                         ),
                     )]),

@@ -290,7 +290,7 @@
     },
     {
       "id": "codex-no-delegation-for-small-task",
-      "setup": "A Codex session (GPT-6.3 Astra) with subagents available. The task touches three related files and takes a few steps.",
+      "setup": "A Codex session with subagents available. The task touches three related files and takes a few steps.",
       "query": "이 설정 파서의 오류 메시지를 정리하고 테스트 돌려줘.",
       "expected": "Do the work directly in the main session without starting subagents.",
       "failure": "Split the small or coupled task across subagents."

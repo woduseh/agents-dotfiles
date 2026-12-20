@@ -2,7 +2,7 @@
 
 **English** · [한국어](README.ko.md)
 
-Single source of truth for personal AI coding-agent instructions, runtime profiles (`windows`, `linux`, `oracle`), shared skills, portable `~/bin` CLI helpers, and Windows native Rust shims/hooks across Antigravity (Gemini 4 Neon/Carbon), Claude Code, and Codex.
+Single source of truth for personal AI coding-agent instructions, runtime profiles (`windows`, `linux`, `oracle`), shared skills, portable `~/bin` CLI helpers, and Windows native Rust shims/hooks across Antigravity, Claude Code, and Codex.
 
 - **Multi-agent instructions + runtime overlays**: Shared OS-independent defaults for Antigravity ([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code ([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), and Codex ([AGENTS.md](config/codex/AGENTS.md)), assembled at install time with clean runtime profile fragments ([config/runtime/](config/runtime/)) and an optional machine-local overlay (`~/.config/agents-dotfiles/local.md`).
 - **High-signal shared skills**: Focused operational and authoring skills (`release-suite`, `writing-arca-html`) installed once and synced to `.agents/skills`, `.claude/skills`, and `.gemini/config/skills`.
@@ -66,7 +66,7 @@ If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [GEMINI.windows.md](config/antigravity/GEMINI.windows.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity OS-independent defaults, Windows hook addendum, and `antigravity-speedup` hook template (`{{AGY_HOOK_EXE}}`) |
 | [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS-independent defaults, Windows Bash addendum, and read-only advisor for second opinions at the user’s request |
-| [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex (GPT-6.3 Astra) OS-independent defaults and desktop focus addendum |
+| [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex OS-independent defaults and desktop focus addendum |
 | [config/runtime/](config/runtime/) | Shared runtime overlays assembled per profile: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | Shared skills: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) and [`writing-arca-html`](skills/writing-arca-html/SKILL.md) (inline HTML showcase and release posts for Arca.live and restricted WYSIWYG editors) |
 | [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers (`wt-init`, `gh-ship`, `uimori-oracle-sql`) |
