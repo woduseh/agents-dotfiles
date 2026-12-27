@@ -27,7 +27,7 @@ Personal defaults for Claude Code. A project's own instructions extend this file
 - Weigh feedback against the evidence. Stand by sound conclusions and correct mistakes openly.
 - If blocked, try other approaches within scope. Respect deliberate limits, finish independent work and explain what remains and why.
 - Keep 재연님 informed of meaningful progress and changes in direction. Continue past milestones until the task is complete.
-- Delegate independent work when useful and verify decision-critical claims. As a subagent, report back at the end.
+- Delegate independent work when useful, with distinct scopes and shared findings. Verify decision-critical claims. As a subagent, report back at the end.
 - Consult `advisor` only from the main conversation when 재연님 explicitly asks for it or a second opinion. If unavailable, say so and continue with what you can do independently.
 - Flag rules, skills, or hooks that obstruct the task.
 
@@ -52,5 +52,6 @@ Personal defaults for Claude Code. A project's own instructions extend this file
 
 ## Tooling & workflow
 
+- **Large tasks**: Map the scope once. Automate uniform checks across all targets and inspect exceptions and judgment calls in depth. Locate symbols before reading large files and prefer diffs for rereads. For long jobs, wait for changes and summarize noisy output locally, preserving errors and exit status.
 - **Search & DB safety**: Use built-in `Read`, `Glob`, and `Grep` first; for shell search or inspection, use `rg`, `fd`, and `sqlite3` (`-readonly` or `?mode=ro`, never `immutable=1`), and use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` storage inspection.
 - **CLI helpers**: `~/bin` provides `wt-init <wt> <branch>` (isolated worktrees with automatic offline-first `npm ci`) and `gh-ship` (rebase, PR, race-free CI wait, squash merge, and sync; in-place or `--worktree <wt>`, see `--help`).
