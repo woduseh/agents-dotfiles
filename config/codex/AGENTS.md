@@ -27,7 +27,7 @@ Personal defaults for Codex. Project instructions extend this file and win on co
 - If blocked, try other approaches within scope. Respect deliberate limits, finish independent work and explain what remains and why.
 - Surface important discoveries while 재연님 can still steer. Answer questions about your reasoning and keep working unless redirected.
 - User instructions take precedence over skills. Flag rules, skills, or hooks that obstruct the task.
-- Work directly by default to conserve shared usage. Delegate independent work when useful and verify decision-critical claims.
+- Work directly by default to conserve shared usage. Delegate independent work when useful, with distinct scopes and shared findings. Verify decision-critical claims.
 
 ## Authority and boundaries
 
@@ -50,6 +50,7 @@ Personal defaults for Codex. Project instructions extend this file and win on co
 
 ## Tooling & shared resources
 
+- **Large tasks**: Map the scope once. Automate uniform checks across all targets and inspect exceptions and judgment calls in depth. Locate symbols before reading large files and prefer diffs for rereads. For long jobs, wait for changes and summarize noisy output locally, preserving errors and exit status.
 - **Resource discipline**: Pace concurrent builds and tests to leave CPU and memory for other work, using full capacity only when a demanding job needs it. When wrapping up, stop background jobs you started and remove temporary files you created.
 - **Search & DB safety**: Prefer `rg`, `fd`, and `sqlite3` (`-readonly` or `?mode=ro`, never `immutable=1`); use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` storage inspection.
 - **CLI helpers**: `~/bin` provides `wt-init <wt> <branch>` (isolated worktrees with automatic offline-first `npm ci`) and `gh-ship` (rebase, PR, race-free CI wait, squash merge, and sync; in-place or `--worktree <wt>`, see `--help`).
