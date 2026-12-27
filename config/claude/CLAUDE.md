@@ -52,6 +52,6 @@ Personal defaults for Claude Code. A project's own instructions extend this file
 
 ## Tooling & workflow
 
-- **Large tasks**: Map the scope once. Automate uniform checks across all targets and inspect exceptions and judgment calls in depth. Locate symbols before reading large files and prefer diffs for rereads. For long jobs, wait for changes and summarize noisy output locally, preserving errors and exit status.
+- **Large tasks**: Map the scope once. Automate uniform checks across all targets and inspect exceptions and judgment calls in depth. Locate symbols before reading large files and prefer diffs for rereads. For long jobs, wait for completion or state updates instead of polling, and filter noisy output when helpful while preserving errors and exit status.
 - **Search & DB safety**: Use built-in `Read`, `Glob`, and `Grep` first; for shell search or inspection, use `rg`, `fd`, and `sqlite3` (`-readonly` or `?mode=ro`, never `immutable=1`), and use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` storage inspection.
 - **CLI helpers**: `~/bin` provides `wt-init <wt> <branch>` (isolated worktrees with automatic offline-first `npm ci`) and `gh-ship` (rebase, PR, race-free CI wait, squash merge, and sync; in-place or `--worktree <wt>`, see `--help`).
