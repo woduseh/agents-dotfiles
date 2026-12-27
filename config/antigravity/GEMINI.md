@@ -50,6 +50,8 @@ Personal defaults for Antigravity. Project instructions extend this file and win
 ## Tool execution
 
 - **Large tasks**: Map the scope once. Automate uniform checks across all targets and inspect exceptions and judgment calls in depth. Locate symbols before reading large files and prefer diffs for rereads. For long jobs, wait for changes and summarize noisy output locally, preserving errors and exit status.
+- **File reads**: Resolve uncertain paths once before batch reads. If `run_command` truncates output, search the saved log for relevant lines first.
+- **Batches**: Track outcomes per item and resume pending work. Retry only transient failures and cap attempts. Do not resubmit unchanged requests after a policy denial. Continue independent items and report unresolved ones.
 - **DB safety**: Use `uimori-oracle-sql --overview` / `--stdin` for strictly read-only live Uimori Oracle DB and `/data` inspection, and open live Antigravity SQLite DBs read-only (`sqlite3 -readonly` or `?mode=ro`, never `immutable=1`).
 - **CLI helpers**: `~/bin` provides `wt-init <wt> <branch>` (isolated worktrees with automatic offline-first `npm ci`) and `gh-ship` (rebase, PR, race-free CI wait, squash merge, and sync; see `--help`).
-- **Subagents**: Use subagents for independent work or dedicated tools as needed. Give them distinct scopes and share common findings. Verify decision-critical claims.
+- **Subagents**: Use subagents for independent work or dedicated tools as needed. Give each a distinct scope. Share common findings, paths and checks once with the team. Keep swarm and teamwork handoffs to changes, open issues and evidence locations. Delegate further only for a distinct deliverable. Verify decision-critical claims.
