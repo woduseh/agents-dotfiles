@@ -7,16 +7,24 @@ description: "Design and write paste-ready inline HTML showcase and release post
 
 Create paste-ready inline HTML posts for restricted WYSIWYG editors such as **Arca.live (아카라이브)**.
 
-Load [references/ARCA_LIVE.md](references/ARCA_LIVE.md) for the hard platform sanitizer, dual-theme contrast, and image-upload rules. Everything outside those technical constraints is open creative territory.
+Load [references/ARCA_LIVE.md](references/ARCA_LIVE.md) first for the hard sanitizer contract, the three dual-theme surface modes, mobile/accessibility limits, and the verification checklist. Browse [references/RECIPES.md](references/RECIPES.md) as an optional palette of media sparks, structural silhouettes, materials, and craft moves—mix, strip down, or ignore them freely. Everything outside the hard technical constraints is open creative territory.
 
 ## Craft & Direction
 
-- **Hook First, Pace to Fit**: Open with what the reader actually experiences or gains rather than internal plumbing or dry specs. Keep copy tight by default, and choose the pacing and format—pitch, in-world artifact, narrative teaser, or release guide—that best suits the work.
-- **Use Collapsibles Intentionally**: Keep the main flow clean and scannable; if cast notes, spoilers, install steps, or detailed changelogs help the reader, tuck them into `<details>`/`<summary>` rather than dumping them inline.
-- **Natural Korean**: Write directly in idiomatic Korean in the register that fits the piece (e.g., vivid narrative prose for character/world showcases, warm natural 해요체 for personal release notes), avoiding stiff manual-speak or awkward translationese.
-- **Original Visual Identity**: Design each post's structure, motifs, and palette fresh for the work—never clone the DOM skeleton of an earlier post.
+- **Hook First, Pace & Voice to Fit**: Open with what the reader actually experiences or gains rather than internal plumbing or dry specs. Match the pacing and register to the piece:
+  - *Character & world showcases*: keep vivid narrative prose, dialogue hooks, in-world artifacts, and expressive headings freely.
+  - *Patch notes, utilities & install guides*: tighten to scannable noun-phrase section headings and crisp 1–2 line bullets so readers can act fast.
+- **Original Identity & Macro Silhouette**: Never clone the DOM skeleton of an earlier post. Choose a macro silhouette that fits the work's physical metaphor—Adaptive Transparent Canvas, Full-Bleed Banded Frame, Double-Mat Sheet, Spine-Bound Index Rail, or Mixed-Polarity Stage (dark hero + guarded light paper body)—before styling details. Apply the **generic test**: if swapping the proper nouns would let the exact same design introduce an unrelated work, rework the first look or signature motif.
+- **One Winner per First Look**: In the opening screen, let one focal element win (title scale, key visual slot, version/stat number, or an in-world artifact). Never let eyebrow badges, titles, and CTAs shout at equal visual weight.
+- **Use Collapsibles Intentionally**: Tuck long cast rosters, spoilers, or past changelogs into `<details>`/`<summary>`, but never hide required install steps, critical warnings, or the primary download link inside a closed fold.
+- **Natural Korean**: Write directly in idiomatic Korean that fits the work (e.g., vivid prose for showcases, warm natural 해요체 for personal release notes), avoiding stiff manual-speak or translationese.
 
-## Delivery
+## Delivery & Verification
 
-1. Verify markup against [references/ARCA_LIVE.md](references/ARCA_LIVE.md) (inline `style` only, zero forbidden tags/CSS/comments, zero `background-color` on content-bearing containers, legible on both Dark `#1a1b1e` and Light `#ffffff`, `0px` overflow at `390px`).
-2. Put the paste-ready HTML directly in the reply. When exporting companion upload images or saving files for the user, write them to a visible gitignored workspace folder (such as `dist/releases/<slug>/` using the canonical slug without version suffixes, or `output/`) rather than burying them under hidden dot-directories like `~/.gemini/`.
+1. **Static & dark-mode check**: Verify markup against [references/ARCA_LIVE.md](references/ARCA_LIVE.md)—zero ZWJ (`U+200D`), zero forbidden tags (`<code>`, `<style>`, `<button>`, etc.) or CSS (`flex`/`grid`/`position`/`overflow`/`opacity`/`cursor`/etc.), CTA button styles on an inner `inline-block` `<span>` rather than `<a>`, `border:0` on all three levels (`table`/`tr`/`td`) of borderless layout tables, and valid dual-theme survival for the chosen surface mode.
+2. **One-pass before/after critique**: Review the opening screen at desktop (`900px`) and narrow mobile (`360px`) in both light and dark modes (simulating Arca's dark-mode stripping when using self-drawn surfaces). Name the single largest layout or hierarchy flaw and fix it by adjusting scale, spacing, or competing weight before delivering.
+3. **Honest verification labels**: Distinguish local/browser preview (`viewer-pass`) from real Arca.live paste-save-reload observation (`verified`). Never report a preview check as live Arca verification.
+4. **Handoff & workspace convention**:
+   - For direct paste-ready requests, deliver clean HTML without stray `{TOKENS}` or comments.
+   - When saving files or companion upload images, write to a visible gitignored workspace folder (such as `dist/releases/<slug>/` using the canonical slug without version suffixes, or `output/`) rather than hidden dot-directories like `~/.gemini/`.
+   - In projects using `preview.html` + `npm run release:sync` (such as `uikobo`), preserve the `【이미지 <filename>】` / `【영상 <filename>】` placeholder format so offline preview syncing continues to work, then run the project's sync and `lint:arca` checks.
