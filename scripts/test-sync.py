@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform tests for scripts/sync.py (profiles, backup, drift, permissions, link/junction safety)."""
+"""Cross-platform tests for scripts/sync.py (profiles, backup, drift, hooks, link/junction safety)."""
 
 from __future__ import annotations
 
@@ -120,16 +120,6 @@ def copy_repo_sources(repo_root: Path, fixture_repo: Path, raw_manifest: dict[st
 
 
 def write_settings(home_path: Path, manifest: dict[str, Any], platform: str) -> None:
-    rules = manifest["claudePermissionRules"]
-    ask = list(rules.get("ask") or []) + list((rules.get("askByPlatform") or {}).get(platform) or [])
-    settings = {
-        "permissions": {
-            "allow": ["Bash(npm test *)"],
-            "deny": list(rules.get("deny") or []),
-            "ask": ask,
-        }
-    }
-    write_fixture(home_path / manifest["claudeSettings"], json.dumps(settings, indent=2) + "\n")
     if platform == "windows" and manifest.get("antigravityHooks"):
         hook_exe = str((home_path / "bin/agy-hook.exe").resolve())
         hooks = {
@@ -279,15 +269,13 @@ def main(argv: list[str] | None = None) -> int:
         write_settings(oracle_home, manifest, "linux")
         invoke_sync("install", apply=True, home_path=oracle_home, profile="oracle")
         gemini_oracle = (oracle_home / ".gemini/GEMINI.md").read_text(encoding="utf-8")
-        claude_oracle = (oracle_home / ".claude/CLAUDE.md").read_text(encoding="utf-8")
         codex_oracle = (oracle_home / ".codex/AGENTS.md").read_text(encoding="utf-8")
-        for text in (gemini_oracle, claude_oracle, codex_oracle):
+        for text in (gemini_oracle, codex_oracle):
             assert_true("## Linux runtime" in text, "Oracle profile missing Linux runtime heading")
             assert_true("Oracle ARM64 host" in text, "Oracle profile missing Oracle addendum")
             assert_true("uimori-app-1" in text, "Oracle profile missing host isolation")
             assert_true("ps-run" not in text and "npm.cmd" not in text, "Oracle profile leaked Windows tokens")
         assert_true("CLI helpers" in gemini_oracle and "Subagents" in gemini_oracle, "Antigravity lost OS-independent tooling section")
-        assert_true("Use built-in `Read`, `Glob`, and `Grep` first" in claude_oracle, "Claude lost built-in tools rule")
         assert_true("Resource discipline" in codex_oracle, "Codex lost resource discipline rule")
 
         # Saved profile should be picked up automatically without --profile.
@@ -309,33 +297,16 @@ def main(argv: list[str] | None = None) -> int:
         write_settings(win_home, manifest, "windows")
         invoke_sync("install", apply=True, home_path=win_home, profile="windows")
         gemini_win = (win_home / ".gemini/GEMINI.md").read_text(encoding="utf-8")
-        claude_win = (win_home / ".claude/CLAUDE.md").read_text(encoding="utf-8")
         codex_win = (win_home / ".codex/AGENTS.md").read_text(encoding="utf-8")
         assert_true("## Windows runtime" in gemini_win and "agy-hook" in gemini_win, "Windows GEMINI missing hook note")
-        assert_true("Claude Bash tool" in claude_win, "Windows CLAUDE missing Bash note")
         assert_true("Desktop focus" in codex_win, "Windows CODEX missing Desktop focus note")
         assert_true("Oracle ARM64" not in gemini_win, "Windows GEMINI leaked Oracle text")
         assert_true((win_home / "bin/gh-ship.py").is_file(), "Windows profile missing bin/gh-ship.py")
         invoke_sync("check", home_path=win_home)
         print("[OK] Profile inheritance (linux/oracle/windows), saved profile persistence, and local overlay")
 
-        # 4. Missing permission rules, Windows hooks & shims, Git hook
-        settings_path = fixture_home / manifest["claudeSettings"]
-        settings_text = settings_path.read_text(encoding="utf-8")
-        first_deny = manifest["claudePermissionRules"]["deny"][0]
-        write_fixture(settings_path, settings_text.replace(first_deny, "Read(~/elsewhere)"))
-        invoke_sync("check", expected_exit=1, expected_output=f"[PERMISSION-MISSING] deny: {first_deny}")
-        settings_path.unlink()
-        invoke_sync("check", expected_exit=1, expected_output=f"[PERMISSION-MISSING] ask: {manifest['claudePermissionRules']['ask'][0]}")
-        write_fixture(settings_path, settings_text)
-
+        # 4. Windows hooks & shims, Git hook
         if host_platform == "windows":
-            # Verify Windows-specific PowerShell ask rules are also enforced on Windows.
-            first_ps_ask = manifest["claudePermissionRules"]["askByPlatform"]["windows"][0]
-            write_fixture(settings_path, settings_text.replace(first_ps_ask, "PowerShell(other)"))
-            invoke_sync("check", expected_exit=1, expected_output=f"[PERMISSION-MISSING] ask: {first_ps_ask}")
-            write_fixture(settings_path, settings_text)
-
             hooks_path = fixture_home / manifest["antigravityHooks"]
             hooks_text = hooks_path.read_text(encoding="utf-8")
             hooks_path.unlink()
@@ -364,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
         invoke_sync("check", expected_exit=1, expected_output="[HOOK-MISSING]")
         subprocess.run(["git", "-C", str(fixture_repo), "config", "core.hooksPath", "hooks"], check=True)
         invoke_sync("check", expected_output="[OK] Git hook")
-        print("[OK] Permission rules, platform hooks/shims, and Git hook checks")
+        print("[OK] Platform hooks/shims and Git hook checks")
 
         # 5. Active skill drift & stale-file cleanup
         active_manifest = json.loads(base_manifest_json)
@@ -373,11 +344,11 @@ def main(argv: list[str] | None = None) -> int:
         write_fixture(fixture_repo / "skills/sample-skill/SKILL.md", "active skill")
         invoke_sync("install", apply=True)
         invoke_sync("check")
-        write_fixture(fixture_home / ".claude/skills/sample-skill/SKILL.md", "drift")
-        write_fixture(fixture_home / ".claude/skills/sample-skill/stale.txt", "leftover")
+        write_fixture(fixture_home / ".agents/skills/sample-skill/SKILL.md", "drift")
+        write_fixture(fixture_home / ".agents/skills/sample-skill/stale.txt", "leftover")
         invoke_sync("check", expected_exit=1)
         invoke_sync("install", apply=True)
-        assert_true(not (fixture_home / ".claude/skills/sample-skill/stale.txt").exists(), "Stale file inside skill not removed")
+        assert_true(not (fixture_home / ".agents/skills/sample-skill/stale.txt").exists(), "Stale file inside skill not removed")
         invoke_sync("check")
         write_fixture(fixture_home / ".gemini/config/skills/sample-skill/SKILL.md", "drift")
         invoke_sync("check", expected_exit=1)
@@ -412,10 +383,10 @@ def main(argv: list[str] | None = None) -> int:
         invoke_sync("install", apply=True, expected_exit=1)
 
         bad4 = json.loads(base_manifest_json)
-        bad4["removedPaths"][0] = ".claude"
+        bad4["removedPaths"][0] = ".gemini"
         write_fixture(fixture_repo / "manifest.json", json.dumps(bad4, indent=2) + "\n")
         invoke_sync("install", apply=True, expected_exit=1, expected_output="Path is both managed and removed")
-        assert_true(settings_path.is_file(), "Rejected removal path moved managed files")
+        assert_true((fixture_home / ".gemini/GEMINI.md").is_file(), "Rejected removal path moved managed files")
         print("[OK] Escaping paths, invalid names, and conflicting manifest entries rejected")
 
         # 7. Link/junction backup, target preservation, paired/dangling links, linked install root rejection
@@ -437,13 +408,13 @@ def main(argv: list[str] | None = None) -> int:
         paired_home = test_root / "paired-home"
         write_fixture(paired_home / ".agents/skills/creative-writing/SKILL.md", "paired source")
         create_dir_link(
-            paired_home / ".claude/skills/creative-writing",
+            paired_home / ".gemini/config/skills/creative-writing",
             paired_home / ".agents/skills/creative-writing",
         )
         write_settings(paired_home, manifest, host_platform)
         invoke_sync("install", apply=True, home_path=paired_home)
         invoke_sync("check", home_path=paired_home)
-        assert_true(not os.path.lexists(paired_home / ".claude/skills/creative-writing"), "Dangling link remains")
+        assert_true(not os.path.lexists(paired_home / ".gemini/config/skills/creative-writing"), "Dangling link remains")
         print("[OK] Link/junction backup, target preservation, and paired/dangling links")
 
         root_linked_home = test_root / "root-linked-home"
@@ -468,7 +439,6 @@ def main(argv: list[str] | None = None) -> int:
             )
             assert_true(proc.returncode == 0, f"install-remote.sh failed:\n{proc.stdout}\n{proc.stderr}")
             assert_true((remote_home / ".gemini/GEMINI.md").is_file(), "install-remote missing GEMINI.md")
-            assert_true((remote_home / ".claude/CLAUDE.md").is_file(), "install-remote missing CLAUDE.md")
             assert_true((remote_home / ".codex/AGENTS.md").is_file(), "install-remote missing AGENTS.md")
             assert_true((remote_home / "bin/gh-ship").is_file(), "install-remote missing bin/gh-ship")
             bashrc_text = (remote_home / ".bashrc").read_text(encoding="utf-8")

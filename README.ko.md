@@ -2,10 +2,10 @@
 
 [English](README.md) · **한국어**
 
-Antigravity, Claude Code, Codex에서 함께 쓰는 개인 전역 지침, OS·호스트별 런타임 프로파일(`windows`, `linux`, `oracle`), 공용 Skill, 이식 가능한 `~/bin` CLI 도우미, 그리고 Windows 네이티브 Rust 심·훅의 단일 정본 저장소예요.
+Antigravity와 Codex에서 함께 쓰는 개인 전역 지침, OS·호스트별 런타임 프로파일(`windows`, `linux`, `oracle`), 공용 Skill, 이식 가능한 `~/bin` CLI 도우미, 그리고 Windows 네이티브 Rust 심·훅의 단일 정본 저장소예요.
 
-- **에이전트 공통 지침 + 런타임 오버레이**: Antigravity([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), Codex([AGENTS.md](config/codex/AGENTS.md))의 OS 무관 본문을 단일 정본으로 두고, 설치 시 런타임 프로파일 조각([config/runtime/](config/runtime/))과 선택적 머신 로컬 오버레이(`~/.config/agents-dotfiles/local.md`)를 자동 조립해요.
-- **고신호 공용 Skill**: 한 곳에서 관리해 `.agents/skills`, `.claude/skills`, `.gemini/config/skills` 3곳에 동일하게 설치하는 공용 Skill(`release-suite`, `writing-arca-html`).
+- **에이전트 공통 지침 + 런타임 오버레이**: Antigravity([GEMINI.md](config/antigravity/GEMINI.md))와 Codex([AGENTS.md](config/codex/AGENTS.md))의 OS 무관 본문을 단일 정본으로 두고, 설치 시 런타임 프로파일 조각([config/runtime/](config/runtime/))과 선택적 머신 로컬 오버레이(`~/.config/agents-dotfiles/local.md`)를 자동 조립해요.
+- **고신호 공용 Skill**: 한 곳에서 관리해 `.agents/skills`와 `.gemini/config/skills` 2곳에 동일하게 설치하는 공용 Skill(`release-suite`, `writing-arca-html`).
 - **이식 가능한 `~/bin` 도구 & Windows 네이티브 심**: 격리 워크트리 초기화(`wt-init`), 원샷 PR·CI·스쿼시 머지(`gh-ship`), 읽기 전용 Uimori Oracle DB 조회(`uimori-oracle-sql`, 오라클 호스트에서는 로컬 Docker 자동 감지·원격에서는 SSH), Windows 전용 Rust `.exe` 심(`ps-run`, `python3`, `agy-hook`).
 - **크로스플랫폼 동기화 & 양대 OS CI 게이트**: 미리보기 기본값 Python 동기화 엔진([sync.py](scripts/sync.py)), 자동 백업·심볼릭 링크/정션 안전 제거, 호스트 프로파일 저장(`~/.config/agents-dotfiles/profile`), Windows·Linux 병렬 GitHub Actions 검증([quality.yml](.github/workflows/quality.yml)).
 
@@ -54,8 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 
 | 프로파일 | 플랫폼 | 상속 | 적용되는 구성 |
 | --- | --- | --- | --- |
-| `windows` | `windows` | — | [config/runtime/windows.md](config/runtime/windows.md) + 에이전트별 Windows 보충(`GEMINI.windows.md`, `CLAUDE.windows.md`, `AGENTS.windows.md`), `bin/<tool>.py`, Windows `PowerShell(...)` ask 규칙, 네이티브 `.exe` 심·훅 검사 |
-| `linux` | `linux` | — | [config/runtime/linux.md](config/runtime/linux.md), 실행 가능 `bin/<tool>` (`0755`), `Bash(...)` ask 규칙 |
+| `windows` | `windows` | — | [config/runtime/windows.md](config/runtime/windows.md) + 에이전트별 Windows 보충(`GEMINI.windows.md`, `AGENTS.windows.md`), `bin/<tool>.py`, 네이티브 `.exe` 심·훅 검사 |
+| `linux` | `linux` | — | [config/runtime/linux.md](config/runtime/linux.md), 실행 가능 `bin/<tool>` (`0755`) |
 | `oracle` | `linux` | `linux` | [config/runtime/oracle.md](config/runtime/oracle.md) (`~/workspace/` 경로, 로컬 컨테이너 `uimori-oracle-sql`, 라이브 컨테이너 격리 규칙) |
 
 어느 머신에서든 `~/.config/agents-dotfiles/local.md`를 만들어 두면 Git에 커밋하지 않고도 `install`과 `check` 시 프로파일 런타임 블록 뒤에 자동으로 합쳐져요.
@@ -65,13 +65,12 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | 경로 | 역할 |
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [GEMINI.windows.md](config/antigravity/GEMINI.windows.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity OS 무관 기본값, Windows 훅 보충, `antigravity-speedup` 훅 템플릿(`{{AGY_HOOK_EXE}}`) |
-| [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS 무관 기본값, Windows Bash 보충, 사용자가 자문을 요청할 때만 호출하는 읽기 전용 `advisor` 서브에이전트 |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex OS 무관 기본값 및 데스크톱 포커스 보충 |
 | [config/runtime/](config/runtime/) | 프로파일별로 조립되는 공용 런타임 오버레이: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | 공용 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) · [`writing-arca-html`](skills/writing-arca-html/SKILL.md)(아카라이브 등 제한형 WYSIWYG 에디터용 인라인 HTML 소개글·릴리스 포스트) |
 | [scripts/bin/](scripts/bin/) | 동기화되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Windows 전용 순수 Rust 표준 라이브러리 `.exe` 심·훅 소스(`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
-| [scripts/sync.py](scripts/sync.py) · [manifest.json](manifest.json) | 크로스플랫폼 동기화 엔진(`check` / `install` / `export`), 프로파일 정의, 설치 매핑, 퇴역 Skill·경로 정리, 권한·훅 점검 |
+| [scripts/sync.py](scripts/sync.py) · [manifest.json](manifest.json) | 크로스플랫폼 동기화 엔진(`check` / `install` / `export`), 프로파일 정의, 설치 매핑, 퇴역 Skill·경로 정리, 훅·심 점검 |
 | [.agents/environment.json](.agents/environment.json) · [scripts/install-remote.sh](scripts/install-remote.sh) | `sync.py`에 위임하는 Linux / Remote Agents용 멱등 자동 설치 및 `PATH` 연결 |
 | [evals/](evals/) | 수동 라우팅·지침 회귀 평가 시드 |
 
@@ -82,14 +81,9 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 - **단일 본문 + 얇은 런타임 오버레이**: 페르소나·보고·자율성·엔지니어링 원칙은 한 곳에서만 관리하고, 진짜 OS·호스트 차이만 `config/runtime/`에 분리해 CI에서 교차 누출 여부를 자동 검사해요.
 - **고신호 Skill과 문서**: Skill에는 모델이 추측할 수 없는 개인 출력 형식과 운영 절차만 남기고, 제거한 Skill은 `removedSkills`([manifest.json](manifest.json))에 두어 오래된 머신에서도 안전하게 정리해요.
 
-## 저장 제외 항목과 로컬 권한 규칙
+## 저장 제외 항목
 
-비밀값, 인증·OAuth 파일, 세션 기록·SQLite·메모리, 플러그인 캐시, 머신별 `.codex/config.toml`, `.claude/settings.json` 플러그인 상태, `~/.config/agents-dotfiles/local.md`는 저장소에 넣지 않아요.
-
-Claude Code의 `permissions.deny`·`permissions.ask` 규칙은 각 머신의 `~/.claude/settings.json`에 두며, [manifest.json](manifest.json)의 `claudePermissionRules`를 정본으로 삼아 `sync.py check`가 누락 항목(`[PERMISSION-MISSING]`)을 알려줘요.
-
-- **`deny`**: SSH 키와 CLI 자격증명 파일 읽기를 차단해 비밀값이 대화 기록에 남지 않게 해요.
-- **`ask`**: 강제 푸시, 관리자 병합, 패키지 게시 실행 전에는 반드시 확인하되(`PowerShell(...)` 규칙은 `windows` 프로파일에서만 검사), 일반 `git push`와 개인 `gh release create`는 막지 않아 자율 완주와 충돌하지 않게 해요.
+비밀값, 인증·OAuth 파일, 세션 기록·SQLite·메모리, 플러그인 캐시, 머신별 `.codex/config.toml`, `~/.config/agents-dotfiles/local.md`는 저장소에 넣지 않아요.
 
 ## 일상 명령
 

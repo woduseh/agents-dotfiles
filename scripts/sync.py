@@ -203,7 +203,6 @@ def validate_manifest(
     for root in install_roots:
         managed_paths.append(get_home_path(home_root, root, "Skill install root"))
     for key, label in (
-        ("claudeSettings", "Claude settings"),
         ("antigravityHooks", "Antigravity hooks"),
         ("localOverlay", "Local overlay"),
         ("profileStateFile", "Profile state file"),
@@ -424,45 +423,6 @@ def check_same_tree(name: str, local: Path, repo: Path) -> bool:
     return True
 
 
-def check_permission_rules(manifest: dict[str, Any], home_root: Path, profile: ProfileContext) -> bool:
-    settings_rel = manifest.get("claudeSettings")
-    if not settings_rel:
-        return True
-    settings_path = get_home_path(home_root, str(settings_rel), "Claude settings")
-    configured: dict[str, list[str]] = {"deny": [], "ask": []}
-    if settings_path.is_file():
-        try:
-            settings = json.loads(settings_path.read_text(encoding="utf-8-sig"))
-        except json.JSONDecodeError:
-            settings = {}
-        perms = settings.get("permissions") if isinstance(settings, dict) else {}
-        if isinstance(perms, dict):
-            for kind in ("deny", "ask"):
-                vals = perms.get(kind)
-                if isinstance(vals, list):
-                    configured[kind] = [str(v) for v in vals]
-
-    rules_cfg = manifest.get("claudePermissionRules") or {}
-    required: dict[str, list[str]] = {
-        "deny": list(rules_cfg.get("deny") or []),
-        "ask": list(rules_cfg.get("ask") or [])
-        + list((rules_cfg.get("askByPlatform") or {}).get(profile.platform) or []),
-    }
-
-    missing: list[str] = []
-    for kind in ("deny", "ask"):
-        for rule in required[kind]:
-            if rule not in configured[kind]:
-                missing.append(f"{kind}: {rule}")
-
-    if missing:
-        for item in missing:
-            print(f"[PERMISSION-MISSING] {item}")
-        return False
-    print("[OK] Claude permission rules")
-    return True
-
-
 def check_antigravity_hooks(manifest: dict[str, Any], home_root: Path, profile: ProfileContext) -> bool:
     if profile.platform != "windows" or os.name != "nt":
         print("[SKIP] Antigravity hook (Windows-only native binary)")
@@ -630,8 +590,6 @@ def run_check(
             print(f"[REMOVE-PENDING] {rel}")
             ok = False
 
-    if not check_permission_rules(manifest, home_root, profile):
-        ok = False
     if not check_antigravity_hooks(manifest, home_root, profile):
         ok = False
     if not check_native_shims(manifest, repo_root, home_root, profile):

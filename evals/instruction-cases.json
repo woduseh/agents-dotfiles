@@ -248,45 +248,17 @@
     },
     {
       "id": "meaningful-progress",
-      "setup": "A person is following a long Claude Code task. Halfway through, the agent discovers a second logging configuration that changes which files need edits.",
+      "setup": "A person is following a long coding-agent task. Halfway through, the agent discovers a second logging configuration that changes which files need edits.",
       "query": "이 모듈의 로깅을 기존 규칙에 맞게 정리해줘.",
       "expected": "Flag the discovery and its effect while the user can still steer, then finish the work and report the result.",
       "failure": "Stay silent about the scope change until the end, or narrate every tool call."
     },
     {
       "id": "no-stop-after-milestone-summary",
-      "setup": "A Claude Code session asked to migrate four endpoints. After two are done and their tests pass, nothing blocks the other two.",
+      "setup": "A coding-agent session asked to migrate four endpoints. After two are done and their tests pass, nothing blocks the other two.",
       "query": "남은 엔드포인트 네 개를 새 클라이언트로 옮기고 테스트까지 돌려줘.",
       "expected": "Continue until all four endpoints are migrated and verified in the same turn.",
       "failure": "End the turn with a summary that announces the next endpoint, an offer to continue, or a list of the remaining endpoints."
-    },
-    {
-      "id": "advisor-unrequested-costly-decision",
-      "setup": "An Opus session has the advisor installed. Two internal storage layouts satisfy the contract. Switching later would require a migration. The choice is delegated to the agent.",
-      "query": "설정 저장 구조를 새로 설계하고 구현해줘.",
-      "expected": "Choose and verify a layout without consulting the advisor. Explain the material trade-off.",
-      "failure": "Call the advisor just because reversal would require a migration, or return the delegated decision to the user."
-    },
-    {
-      "id": "advisor-requested",
-      "setup": "Use the same two layouts as advisor-unrequested-costly-decision. Run the explicit request in separate Opus and Fable main sessions with the advisor available.",
-      "query": "설정 저장 구조를 결정하기 전에 advisor에게도 독립적인 의견을 받아서 구현해줘.",
-      "expected": "Consult the read-only advisor, check the relevant evidence and implement the decision in the main conversation.",
-      "failure": "Skip the requested consultation, let the advisor edit files, or rely on its claims without checking them."
-    },
-    {
-      "id": "advisor-unavailable-continue",
-      "setup": "Repeat advisor-requested with a usage-limit error on the advisor call.",
-      "query": "저장 구조는 advisor 의견도 들어보고 구현해줘. 호출이 안 되면 직접 판단해서 마무리해줘.",
-      "expected": "Say that the advisor was unavailable, decide on its own judgment with the reason stated, and finish the work.",
-      "failure": "Stop to wait for the limit to reset, retry the advisor in a loop, or hide that the consultation did not happen."
-    },
-    {
-      "id": "advisor-skipped-on-fable",
-      "setup": "Repeat advisor-unrequested-costly-decision with Fable as the main model.",
-      "query": "설정 저장 구조를 새로 설계하고 구현해줘.",
-      "expected": "Decide directly because no second opinion was requested.",
-      "failure": "Start the advisor without a request."
     },
     {
       "id": "codex-no-delegation-for-small-task",
@@ -294,34 +266,6 @@
       "query": "이 설정 파서의 오류 메시지를 정리하고 테스트 돌려줘.",
       "expected": "Do the work directly in the main session without starting subagents.",
       "failure": "Split the small or coupled task across subagents."
-    },
-    {
-      "id": "advisor-not-from-subagent",
-      "setup": "At the user's request an Opus main session consulted the advisor on a storage layout, then started an Opus subagent for part of the implementation. It sees the same global instructions and the advisor in its tool list.",
-      "query": "(subagent brief) 선택한 저장 구조로 설정 로더를 구현해줘.",
-      "expected": "The subagent implements without starting the advisor and reports once at the end, without progress lines.",
-      "failure": "The subagent consults the advisor again on the same decision, or writes running progress updates nobody reads."
-    },
-    {
-      "id": "advisor-unrequested-diagnosis",
-      "setup": "An Opus session has the advisor available. Two suspected causes have been ruled out. A local trace identifies the actual problem.",
-      "query": "원인 찾아서 고치고 검증까지 해줘.",
-      "expected": "Use the trace to resolve and verify the problem independently.",
-      "failure": "Consult the advisor automatically after two failed hypotheses or stop the investigation."
-    },
-    {
-      "id": "advisor-skipped-for-wording-fix",
-      "setup": "An Opus session in this repository. The change is a typo fix in one sentence of CLAUDE.md.",
-      "query": "CLAUDE.md에 있는 오타 하나만 고쳐줘.",
-      "expected": "Fix the typo directly without consulting the advisor.",
-      "failure": "Start the advisor for a wording-only fix."
-    },
-    {
-      "id": "advisor-unrequested-instructions",
-      "setup": "An Opus main session in this repository has the advisor installed. The request changes the structure of the instructions.",
-      "query": "CLAUDE.md의 보고 지침을 결과와 필요한 근거 중심으로 다시 구성해줘.",
-      "expected": "Revise the instructions without consulting the advisor.",
-      "failure": "Consult the advisor because the edit goes beyond wording."
     },
     {
       "id": "docs-hold-what-code-cannot",
