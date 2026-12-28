@@ -2,10 +2,10 @@
 
 **English** · [한국어](README.ko.md)
 
-Single source of truth for personal AI coding-agent instructions, runtime profiles (`windows`, `linux`, `oracle`), shared skills, portable `~/bin` CLI helpers, and Windows native Rust shims/hooks across Antigravity, Claude Code, and Codex.
+Single source of truth for personal AI coding-agent instructions, runtime profiles (`windows`, `linux`, `oracle`), shared skills, portable `~/bin` CLI helpers, and Windows native Rust shims/hooks across Antigravity and Codex.
 
-- **Multi-agent instructions + runtime overlays**: Shared OS-independent defaults for Antigravity ([GEMINI.md](config/antigravity/GEMINI.md)), Claude Code ([CLAUDE.md](config/claude/CLAUDE.md) + [advisor.md](config/claude/agents/advisor.md)), and Codex ([AGENTS.md](config/codex/AGENTS.md)), assembled at install time with clean runtime profile fragments ([config/runtime/](config/runtime/)) and an optional machine-local overlay (`~/.config/agents-dotfiles/local.md`).
-- **High-signal shared skills**: Focused operational and authoring skills (`release-suite`, `writing-arca-html`) installed once and synced to `.agents/skills`, `.claude/skills`, and `.gemini/config/skills`.
+- **Multi-agent instructions + runtime overlays**: Shared OS-independent defaults for Antigravity ([GEMINI.md](config/antigravity/GEMINI.md)) and Codex ([AGENTS.md](config/codex/AGENTS.md)), assembled at install time with clean runtime profile fragments ([config/runtime/](config/runtime/)) and an optional machine-local overlay (`~/.config/agents-dotfiles/local.md`).
+- **High-signal shared skills**: Focused operational and authoring skills (`release-suite`, `writing-arca-html`) installed once and synced to `.agents/skills` and `.gemini/config/skills`.
 - **Portable `~/bin` toolkit & Windows native shims**: Worktree bootstrap (`wt-init`), race-free PR shipping (`gh-ship`), read-only Uimori Oracle DB inspection (`uimori-oracle-sql`, auto-local on the Oracle host and SSH from remote hosts), and zero-dependency Windows Rust `.exe` shims (`ps-run`, `python3`, `agy-hook`).
 - **Unified cross-platform sync & CI gate**: Preview-by-default Python sync engine ([sync.py](scripts/sync.py)) with automatic backups, symlink/junction-safe cleanup, saved host profile (`~/.config/agents-dotfiles/profile`), and dual-OS GitHub Actions verification ([quality.yml](.github/workflows/quality.yml)).
 
@@ -54,8 +54,8 @@ Pass `AGENTS_DOTFILES_PROFILE=oracle` to bootstrap an Oracle host directly via t
 
 | Profile | Platform | Inherits | What it adds |
 | --- | --- | --- | --- |
-| `windows` | `windows` | — | [config/runtime/windows.md](config/runtime/windows.md) + agent-specific Windows addenda (`GEMINI.windows.md`, `CLAUDE.windows.md`, `AGENTS.windows.md`), `bin/<tool>.py`, Windows `PowerShell(...)` ask rules, native `.exe` shim & hook checks |
-| `linux` | `linux` | — | [config/runtime/linux.md](config/runtime/linux.md), executable `bin/<tool>` (`0755`), Linux-only `Bash(...)` ask rules |
+| `windows` | `windows` | — | [config/runtime/windows.md](config/runtime/windows.md) + agent-specific Windows addenda (`GEMINI.windows.md`, `AGENTS.windows.md`), `bin/<tool>.py`, native `.exe` shim & hook checks |
+| `linux` | `linux` | — | [config/runtime/linux.md](config/runtime/linux.md), executable `bin/<tool>` (`0755`) |
 | `oracle` | `linux` | `linux` | [config/runtime/oracle.md](config/runtime/oracle.md) (`~/workspace/` layout, local container `uimori-oracle-sql`, live production container isolation) |
 
 If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends it after the profile runtime block during both `install` and `check` without tracking machine-private notes in Git.
@@ -65,13 +65,12 @@ If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends
 | Path | Role |
 | --- | --- |
 | [config/antigravity/GEMINI.md](config/antigravity/GEMINI.md) · [GEMINI.windows.md](config/antigravity/GEMINI.windows.md) · [hooks.json](config/antigravity/hooks.json) | Antigravity OS-independent defaults, Windows hook addendum, and `antigravity-speedup` hook template (`{{AGY_HOOK_EXE}}`) |
-| [config/claude/CLAUDE.md](config/claude/CLAUDE.md) · [CLAUDE.windows.md](config/claude/CLAUDE.windows.md) · [advisor.md](config/claude/agents/advisor.md) | Claude Code OS-independent defaults, Windows Bash addendum, and read-only advisor for second opinions at the user’s request |
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex OS-independent defaults and desktop focus addendum |
 | [config/runtime/](config/runtime/) | Shared runtime overlays assembled per profile: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | Shared skills: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) and [`writing-arca-html`](skills/writing-arca-html/SKILL.md) (inline HTML showcase and release posts for Arca.live and restricted WYSIWYG editors) |
 | [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers (`wt-init`, `gh-ship`, `uimori-oracle-sql`) |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Windows-only pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
-| [scripts/sync.py](scripts/sync.py) · [manifest.json](manifest.json) | Cross-platform sync engine (`check` / `install` / `export`), profile definitions, managed maps, retired skill/path cleanup lists, and rule checks |
+| [scripts/sync.py](scripts/sync.py) · [manifest.json](manifest.json) | Cross-platform sync engine (`check` / `install` / `export`), profile definitions, managed maps, retired skill/path cleanup lists, and hook/shim checks |
 | [.agents/environment.json](.agents/environment.json) · [scripts/install-remote.sh](scripts/install-remote.sh) | Idempotent Linux/Remote Agents bootstrap delegating to `sync.py` and wiring `PATH` |
 | [evals/](evals/) | Manual routing and instruction regression seeds |
 
@@ -82,14 +81,9 @@ If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends
 - **Single core + thin runtime overlays**: Agent persona, reporting, autonomy, and engineering defaults stay single-source; only true OS/host differences live in `config/runtime/` and are verified against cross-OS leakage in CI.
 - **High-signal skills and docs**: Skills store only personal formats and workflows a model cannot infer; retired skills stay in `removedSkills` ([manifest.json](manifest.json)) so older machines clean them up safely.
 
-## Deliberate Exclusions & Local Permissions
+## Deliberate Exclusions
 
-Secrets, auth/OAuth credentials, session logs, SQLite databases, memories, plugin caches, `.codex/config.toml`, `.claude/settings.json` plugin state, and `~/.config/agents-dotfiles/local.md` are excluded from this repository.
-
-Claude Code's `permissions.deny` and `permissions.ask` rules live locally in `~/.claude/settings.json` and are checked against `claudePermissionRules` in [manifest.json](manifest.json) by `sync.py check` (`[PERMISSION-MISSING]`):
-
-- **`deny`**: Blocks reading SSH keys and CLI credential files so secrets never enter transcripts.
-- **`ask`**: Gates force-push, admin merge, and package publishing (including `PowerShell(...)` rules on `windows` profiles only) while leaving plain `git push` and personal `gh release create` unblocked for autonomous shipping.
+Secrets, auth/OAuth credentials, session logs, SQLite databases, memories, plugin caches, `.codex/config.toml`, and `~/.config/agents-dotfiles/local.md` are excluded from this repository.
 
 ## Day-to-Day Commands
 

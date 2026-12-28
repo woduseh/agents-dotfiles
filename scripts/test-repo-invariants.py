@@ -205,15 +205,7 @@ def main(argv: list[str] | None = None) -> int:
                     if str(h.get("command") or "") != "{{AGY_HOOK_EXE}}":
                         add_problem("config/antigravity/hooks.json: PostToolUse hook command must be '{{AGY_HOOK_EXE}}'.")
 
-    # 7. Root CLAUDE.md pointer
-    claude_ptr = root / "CLAUDE.md"
-    if claude_ptr.is_file():
-        ptr_text = claude_ptr.read_text(encoding="utf-8-sig").strip()
-        m = re.match(r"^@(.+)$", ptr_text)
-        if m and not (root / m.group(1).strip()).is_file():
-            add_problem(f"CLAUDE.md: target '{m.group(1).strip()}' does not exist.")
-
-    # 8. Relative links in top-level docs
+    # 7. Relative links in top-level docs
     for doc_rel in ("AGENTS.md", "README.md", "README.ko.md"):
         doc_path = root / doc_rel
         if not doc_path.is_file():
@@ -229,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             if not (doc_path.parent / clean_target).exists():
                 add_problem(f"{doc_rel}: broken relative link '{raw_target}'.")
 
-    # 9. Referenced scripts in AGENTS.md and CI workflow
+    # 8. Referenced scripts in AGENTS.md and CI workflow
     for ref_doc in ("AGENTS.md", ".github/workflows/quality.yml"):
         ref_path = root / ref_doc
         if not ref_path.is_file():
