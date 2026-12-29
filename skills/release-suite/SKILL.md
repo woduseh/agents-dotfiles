@@ -35,7 +35,8 @@ Run `uifumi`, `uibeni`, and `uimori` in parallel whenever multiple repositories 
 npm.cmd run install:local
 ```
 
-- On **Windows**, never kill Antigravity's `language_server.exe` child MCP processes; `release.ps1` handles NTFS `.old` rename-swap automatically. On **Linux** (without `pwsh`), rebuild release binaries with `cargo build --release` and replace `$HOME/.local/bin/<tool>` atomically (`install -m 755` via temp file + `mv`). Remind 재연님 to click MCP Refresh (or restart Antigravity) if an already-open session needs updated schemas.
+- On **Windows**, never kill Antigravity's `language_server.exe` child MCP processes; `release.ps1` handles NTFS `.old` rename-swap automatically. Publishing the GitHub Release also triggers `.github/workflows/release-linux-arm64.yml` to build, test, MCP smoke-check, and attach `<tool>-vX.Y.Z-linux-arm64.tar.gz` + `.sha256`.
+- On **Linux (Oracle ARM64)**, prefer `sync-repos` (downloads the prebuilt `linux-arm64` archive from GitHub Releases, verifies SHA-256 + MCP `initialize` smoke checks, and replaces `$HOME/.local/bin/<tool>` atomically with zero local `target/` growth). When falling back to a source build for unreleased Rust changes, build CLI-only (`cargo build --release -p <tool>-cli`) instead of `--workspace`, and if you run `cargo test`, prune `target/debug` afterward (`cargo clean --profile dev` or `sync-repos --prune-debug`). Remind 재연님 to click MCP Refresh (or restart Antigravity) if an already-open session needs updated schemas.
 
 ### 2. Uimori (`scripts/release-cut.mjs` & `scripts/release-oracle.mjs`)
 

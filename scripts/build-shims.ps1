@@ -88,7 +88,7 @@ try {
     Install-Binary $py3ShimExe (Join-Path $resolvedOut 'python3.exe')
     Install-Binary $agyHookExe (Join-Path $resolvedOut 'agy-hook.exe')
 
-    $pyTools = @('wt-init', 'gh-ship', 'uimori-oracle-sql')
+    $pyTools = @('wt-init', 'gh-ship', 'uimori-oracle-sql', 'sync-repos')
     foreach ($tool in $pyTools) {
         Install-Binary $pyShimExe (Join-Path $resolvedOut "$tool.exe")
     }

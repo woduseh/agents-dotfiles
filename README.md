@@ -6,7 +6,7 @@ Single source of truth for personal AI coding-agent instructions, runtime profil
 
 - **Multi-agent instructions + runtime overlays**: Shared OS-independent defaults for Antigravity ([GEMINI.md](config/antigravity/GEMINI.md)) and Codex ([AGENTS.md](config/codex/AGENTS.md)), assembled at install time with clean runtime profile fragments ([config/runtime/](config/runtime/)) and an optional machine-local overlay (`~/.config/agents-dotfiles/local.md`).
 - **High-signal shared skills**: Focused operational and authoring skills (`release-suite`, `writing-arca-html`) installed once and synced to `.agents/skills` and `.gemini/config/skills`.
-- **Portable `~/bin` toolkit & Windows native shims**: Worktree bootstrap (`wt-init`), race-free PR shipping (`gh-ship`), read-only Uimori Oracle DB inspection (`uimori-oracle-sql`, auto-local on the Oracle host and SSH from remote hosts), and zero-dependency Windows Rust `.exe` shims (`ps-run`, `python3`, `agy-hook`).
+- **Portable `~/bin` toolkit & Windows native shims**: Worktree bootstrap (`wt-init`), race-free PR shipping (`gh-ship`), read-only Uimori Oracle DB inspection (`uimori-oracle-sql`, auto-local on the Oracle host and SSH from remote hosts), lean workspace & prebuilt Linux CLI sync (`sync-repos`), and zero-dependency Windows Rust `.exe` shims (`ps-run`, `python3`, `agy-hook`).
 - **Unified cross-platform sync & CI gate**: Preview-by-default Python sync engine ([sync.py](scripts/sync.py)) with automatic backups, symlink/junction-safe cleanup, saved host profile (`~/.config/agents-dotfiles/profile`), and dual-OS GitHub Actions verification ([quality.yml](.github/workflows/quality.yml)).
 
 ## Quick Start
@@ -23,7 +23,7 @@ git config core.hooksPath hooks
 python ./scripts/sync.py check
 python ./scripts/sync.py install --apply
 
-# 3. Compile 6 native .exe shims (including agy-hook.exe) and wire ~/.gemini/config/hooks.json
+# 3. Compile 7 native .exe shims (including agy-hook.exe) and wire ~/.gemini/config/hooks.json
 pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 ```
 
@@ -68,7 +68,7 @@ If `~/.config/agents-dotfiles/local.md` exists on any machine, `sync.py` appends
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex OS-independent defaults and desktop focus addendum |
 | [config/runtime/](config/runtime/) | Shared runtime overlays assembled per profile: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | Shared skills: [`release-suite`](skills/release-suite/SKILL.md) (multi-repo release, local MCP refresh, and Oracle deploy for Uifumi, Uibeni, and Uimori) and [`writing-arca-html`](skills/writing-arca-html/SKILL.md) (inline HTML showcase and release posts for Arca.live and restricted WYSIWYG editors) |
-| [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers (`wt-init`, `gh-ship`, `uimori-oracle-sql`) |
+| [scripts/bin/](scripts/bin/) | Synced `~/bin` Python CLI helpers (`wt-init`, `gh-ship`, `uimori-oracle-sql`, `sync-repos`) |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Windows-only pure Rust stdlib `.exe` sources (`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
 | [scripts/sync.py](scripts/sync.py) · [manifest.json](manifest.json) | Cross-platform sync engine (`check` / `install` / `export`), profile definitions, managed maps, retired skill/path cleanup lists, and hook/shim checks |
 | [.agents/environment.json](.agents/environment.json) · [scripts/install-remote.sh](scripts/install-remote.sh) | Idempotent Linux/Remote Agents bootstrap delegating to `sync.py` and wiring `PATH` |

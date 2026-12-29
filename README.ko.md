@@ -6,7 +6,7 @@ Antigravity와 Codex에서 함께 쓰는 개인 전역 지침, OS·호스트별 
 
 - **에이전트 공통 지침 + 런타임 오버레이**: Antigravity([GEMINI.md](config/antigravity/GEMINI.md))와 Codex([AGENTS.md](config/codex/AGENTS.md))의 OS 무관 본문을 단일 정본으로 두고, 설치 시 런타임 프로파일 조각([config/runtime/](config/runtime/))과 선택적 머신 로컬 오버레이(`~/.config/agents-dotfiles/local.md`)를 자동 조립해요.
 - **고신호 공용 Skill**: 한 곳에서 관리해 `.agents/skills`와 `.gemini/config/skills` 2곳에 동일하게 설치하는 공용 Skill(`release-suite`, `writing-arca-html`).
-- **이식 가능한 `~/bin` 도구 & Windows 네이티브 심**: 격리 워크트리 초기화(`wt-init`), 원샷 PR·CI·스쿼시 머지(`gh-ship`), 읽기 전용 Uimori Oracle DB 조회(`uimori-oracle-sql`, 오라클 호스트에서는 로컬 Docker 자동 감지·원격에서는 SSH), Windows 전용 Rust `.exe` 심(`ps-run`, `python3`, `agy-hook`).
+- **이식 가능한 `~/bin` 도구 & Windows 네이티브 심**: 격리 워크트리 초기화(`wt-init`), 원샷 PR·CI·스쿼시 머지(`gh-ship`), 읽기 전용 Uimori Oracle DB 조회(`uimori-oracle-sql`, 오라클 호스트에서는 로컬 Docker 자동 감지·원격에서는 SSH), 저용량 워크스페이스·프리빌드 Linux CLI 일괄 최신화(`sync-repos`), Windows 전용 Rust `.exe` 심(`ps-run`, `python3`, `agy-hook`).
 - **크로스플랫폼 동기화 & 양대 OS CI 게이트**: 미리보기 기본값 Python 동기화 엔진([sync.py](scripts/sync.py)), 자동 백업·심볼릭 링크/정션 안전 제거, 호스트 프로파일 저장(`~/.config/agents-dotfiles/profile`), Windows·Linux 병렬 GitHub Actions 검증([quality.yml](.github/workflows/quality.yml)).
 
 ## 빠른 시작
@@ -23,7 +23,7 @@ git config core.hooksPath hooks
 python ./scripts/sync.py check
 python ./scripts/sync.py install --apply
 
-# 3. 네이티브 .exe 심 6종(agy-hook.exe 포함) 빌드 및 ~/.gemini/config/hooks.json 연결
+# 3. 네이티브 .exe 심 7종(agy-hook.exe 포함) 빌드 및 ~/.gemini/config/hooks.json 연결
 pwsh -NoProfile -File ./scripts/build-shims.ps1 -InstallHooks
 ```
 
@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/woduseh/agents-dotfiles/main/script
 | [config/codex/AGENTS.md](config/codex/AGENTS.md) · [AGENTS.windows.md](config/codex/AGENTS.windows.md) | Codex OS 무관 기본값 및 데스크톱 포커스 보충 |
 | [config/runtime/](config/runtime/) | 프로파일별로 조립되는 공용 런타임 오버레이: [windows.md](config/runtime/windows.md), [linux.md](config/runtime/linux.md), [oracle.md](config/runtime/oracle.md) |
 | [skills/](skills/) | 공용 Skill: [`release-suite`](skills/release-suite/SKILL.md)(Uifumi·Uibeni·Uimori 통합 릴리스·로컬 MCP 갱신·Oracle 배포) · [`writing-arca-html`](skills/writing-arca-html/SKILL.md)(아카라이브 등 제한형 WYSIWYG 에디터용 인라인 HTML 소개글·릴리스 포스트) |
-| [scripts/bin/](scripts/bin/) | 동기화되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql` |
+| [scripts/bin/](scripts/bin/) | 동기화되는 `~/bin` Python CLI 도우미: `wt-init`, `gh-ship`, `uimori-oracle-sql`, `sync-repos` |
 | [scripts/shims/](scripts/shims/) · [build-shims.ps1](scripts/build-shims.ps1) | Windows 전용 순수 Rust 표준 라이브러리 `.exe` 심·훅 소스(`agy-hook.rs`, `ps-run.rs`, `py-shim.rs`, `python3-shim.rs`) |
 | [scripts/sync.py](scripts/sync.py) · [manifest.json](manifest.json) | 크로스플랫폼 동기화 엔진(`check` / `install` / `export`), 프로파일 정의, 설치 매핑, 퇴역 Skill·경로 정리, 훅·심 점검 |
 | [.agents/environment.json](.agents/environment.json) · [scripts/install-remote.sh](scripts/install-remote.sh) | `sync.py`에 위임하는 Linux / Remote Agents용 멱등 자동 설치 및 `PATH` 연결 |
