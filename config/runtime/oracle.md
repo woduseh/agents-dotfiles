@@ -1,2 +1,3 @@
 - **Oracle ARM64 host**: Ubuntu ARM64 (`aarch64`). Repositories live under `~/workspace/` (not `~/ai-workspace/`), and `uimori-oracle-sql` inspects the local container directly without SSH.
+- **Lean workspace sync**: Use `sync-repos` to fast-forward repos, apply dotfiles, refresh `uibeni`/`uifumi` from prebuilt `linux-arm64` GitHub Release assets (falling back to CLI-only `cargo build --release -p <tool>-cli` without accumulating `target/debug`), and only run `uimori` `npm ci` when `node_modules` drifts.
 - **Host isolation**: Live production containers (`uimori-app-1`, `farmcall-demo`) run on this same host—work under `~/workspace/` and do not modify or prune live containers or volumes unless explicitly deploying.

@@ -61,6 +61,11 @@
       "name": "uimori-oracle-sql CLI script",
       "stem": "uimori-oracle-sql",
       "repository": "scripts/bin/uimori-oracle-sql.py"
+    },
+    {
+      "name": "sync-repos CLI script",
+      "stem": "sync-repos",
+      "repository": "scripts/bin/sync-repos.py"
     }
   ],
   "directories": [],
